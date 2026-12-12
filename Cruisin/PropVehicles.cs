@@ -104,7 +104,9 @@ namespace Cruisin
                             Bounds tb = LocalBounds(t.prefab);
                             k.TrailerLength = tb.size.z;
                             float frontAxle = k.RearAxle + k.Wheelbase;
-                            k.ReachSet = frontAxle + k.Couple + k.TrailerLength * 0.5f;   // trailer's origin is its middle
+                            k.TrailerCenter = tb.center.z;
+                            k.TrailerRear = tb.min.z;
+                            k.ReachSet = frontAxle + k.Couple - tb.min.z + 0.5f;   // back to the trailer's rear end
                             k.Length = k.Overhang + k.ReachSet;
                             semis.Add(k);
                         }

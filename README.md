@@ -21,11 +21,11 @@ The roads come from the map itself when a railroad loads, including roads added 
 
 ## Settings
 
-`Cruisin.json` in the mod folder:
+On its own page in **Company > Settings** (under Mods): traffic on/off, how many vehicles by day (slide down for quieter roads, up for busier), how many are out at night, the share of trucks, how far around you traffic runs, cruising speed, and how many cast headlight beams. Changes take effect at once and are saved to `Cruisin.json` in the mod folder:
 
 | Setting | Default | |
 |---|---|---|
-| `MaxVehicles` | `24` | vehicles around you by day |
+| `MaxVehicles` | `14` | vehicles around you by day |
 | `NightShare` | `0.35` | share of those still out late at night |
 | `Radius` | `1200` | how far from the camera traffic runs, metres |
 | `TruckShare` | `0.2` | share of semis (and again of straight trucks) |

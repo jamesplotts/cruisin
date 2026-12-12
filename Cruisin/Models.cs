@@ -23,12 +23,12 @@ namespace Cruisin
             // From MM Vehicles Pack instead of an OBJ (see PropVehicles):
             public GameObject Prefab, TrailerPrefab;
             public float Couple;           // trailer origin this far behind the tractor's origin
-            public float TrailerLength, Width = 1.8f, Front = 2.5f, Rear = -2.5f;
+            public float TrailerLength, TrailerCenter, TrailerRear, Width = 1.8f, Front = 2.5f, Rear = -2.5f;   // trailer: its model's middle and back end (z)
             // Front axle to front bumper, and front axle back to the rear end (trailer included).
             public float Overhang = 1f, ReachSet;
             public float Reach => ReachSet > 0f ? ReachSet : Length - Overhang;
             // How far back along the road the vehicle reaches from its front axle (for its breadcrumbs).
-            public float Trail => Couple > 0f ? RearAxle + Wheelbase + Couple + TrailerLength * 0.5f + 4f : Wheelbase + 9f;
+            public float Trail => Couple > 0f ? RearAxle + Wheelbase + Couple - TrailerRear + 4f : Wheelbase + 9f;
         }
 
         internal static readonly List<Kind> Cars = new List<Kind>();

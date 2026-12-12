@@ -9,7 +9,7 @@ namespace Cruisin
     public sealed class Settings
     {
         public bool Enabled = true;
-        public int MaxVehicles = 24;          // on the roads around you by day
+        public int MaxVehicles = 14;          // on the roads around you by day
         public float NightShare = 0.35f;      // how many of those are still out at night (0-1)
         public float Radius = 1200f;          // how far from the camera traffic runs, metres
         public float TruckShare = 0.2f;       // share of semis

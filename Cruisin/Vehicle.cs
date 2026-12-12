@@ -240,14 +240,17 @@ namespace Cruisin
             if (_trailer != null && Kind.Couple > 0f)
             {
                 // The pack's trailers: origin Couple metres behind the tractor's, turned along the road there.
-                float at = Kind.RearAxle + Kind.Wheelbase + Kind.Couple;
+                // Turned along the road about its own middle, which may not be its origin.
+                float origin = Kind.RearAxle + Kind.Wheelbase + Kind.Couple;
+                float mid = origin - Kind.TrailerCenter;
                 float half = Mathf.Max(2f, Kind.TrailerLength * 0.3f);
-                Vector3 a = Ground(BehindBy(at - half)), c = Ground(BehindBy(at + half));
+                Vector3 a = Ground(BehindBy(mid - half)), c = Ground(BehindBy(mid + half));
                 Vector3 tf = a - c;
                 if (tf.sqrMagnitude > 1e-4f)
                 {
-                    _trailer.localRotation = Quaternion.LookRotation(tf.normalized, Vector3.up);
-                    _trailer.localPosition = Ground(BehindBy(at));
+                    tf.Normalize();
+                    _trailer.localRotation = Quaternion.LookRotation(tf, Vector3.up);
+                    _trailer.localPosition = Ground(BehindBy(mid)) - tf * Kind.TrailerCenter;
                 }
             }
             else if (_trailer != null)

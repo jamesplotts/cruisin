@@ -17,6 +17,12 @@
     <GameAssembly Include="UnityEngine.TerrainModule" />
     <GameAssembly Include="UnityEngine.JSONSerializeModule" />
     <GameAssembly Include="UnityEngine.InputLegacyModule" />
+    <GameAssembly Include="0Harmony" />
+    <GameAssembly Include="UnityEngine.UI" />
+    <GameAssembly Include="UnityEngine.UIModule" />
+    <GameAssembly Include="Unity.TextMeshPro" />
+    <GameAssembly Include="UnityEngine.TextRenderingModule" />
+    <GameAssembly Include="KeyValue.Runtime" />
     <GameAssembly Include="netstandard" />
   </ItemGroup>
 
