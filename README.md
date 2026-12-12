@@ -4,7 +4,7 @@ A Railroader 0.6 mod: traffic on the roads.
 
 Cars, trucks and semis drive the map's roads around wherever you're looking, to give the background some life.
 
-**Vehicles:** with Malidene's **MM Vehicles Pack** (BMR) installed and enabled, Cruisin' drives its models: 1940s sedans, coupe and touring car, 1950s pickup, panel truck and delivery van, stake, tank and dump trucks (conventional and cab-over), and semi tractors (conventional, tandem, sleeper, cab-over, logging) pulling box, flatbed, grain and log trailers, each in a period colour. Cruisin' only uses the pack as installed; nothing from it is included here. Without the pack, it uses its own simple sedan, pickup, panel truck and semis.
+**Vehicles:** Cruisin' looks best with the **[BMR Vehicles Pack](https://www.nexusmods.com/railroader/mods/2353)** by Malidene (BMR - Malidene Modding) installed and enabled (it shows as *MM Vehicles Pack* on the Mods screen). Cruisin' then drives its models: 1940s sedans, coupe and touring car, 1950s pickup, panel truck and delivery van, stake, tank and dump trucks (conventional and cab-over), and semi tractors (conventional, tandem, sleeper, cab-over, logging) pulling box, flatbed, grain and log trailers, each in a period colour. Cruisin' only uses the pack as you have it installed; nothing from it is included here, and all credit for the models goes to Malidene. Without the pack, Cruisin' uses its own simple sedan, pickup, panel truck and semis.
 
 
 - **Trips:** by day, about half head for the dead ends by the industries (going to work) and park there for a few hours; the rest run between homes and side roads and park a while. Fewer are out in the evening and late at night.
@@ -32,9 +32,10 @@ The roads come from the map itself when a railroad loads, including roads added 
 
 ## Install
 
+0. Recommended: install the [BMR Vehicles Pack](https://www.nexusmods.com/railroader/mods/2353) first (it needs Railroader 0.6.3 or newer).
 1. In Railroader, turn on **Preferences > Features > Experimental > Allow Unsafe DLL Mods**, then restart the game.
 2. Unzip into `Documents\Railroader\Mods\` (you should get `Mods\Cruisin\`).
-3. On the main menu, open **Mods** and enable Cruisin'.
+3. On the main menu, open **Mods** and enable Cruisin' (and MM Vehicles Pack).
 
 ## Building
 
