@@ -1,0 +1,12 @@
+{
+  "identifier": "jamesplotts/cruisin",
+  "version": "__VERSION__",
+  "name": "Cruisin'",
+  "author": "jamesplotts",
+  "url": "https://github.com/jamesplotts/cruisin",
+  "description": "Background road traffic: sedans, pickups, panel trucks and semis drive the map's roads near you, between homes and the industries by day and fewer at night with their lights on, and wait at grade crossings for trains.",
+  "assemblies": ["Cruisin.dll"],
+  "dependencies": {
+    "required": ["rr/game >=0.6.0"]
+  }
+}

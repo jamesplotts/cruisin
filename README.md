@@ -1,0 +1,41 @@
+# Cruisin'
+
+A Railroader 0.6 mod: traffic on the roads.
+
+Sedans, pickups, panel trucks and semis (van and cattle trailers) drive the map's roads around wherever you're looking, to give the background some life:
+
+- **Trips:** by day, about half head for the dead ends by the industries (going to work) and park there for a few hours; the rest run between homes and side roads and park a while. Fewer are out in the evening and late at night.
+- **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails.
+- **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it.
+- **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
+
+The roads come from the map itself when a railroad loads, including roads added by other mods. Vehicles only run within a radius of the camera and come and go out of sight.
+
+**Ctrl+Shift+C** turns the traffic on and off.
+
+## Settings
+
+`Cruisin.json` in the mod folder:
+
+| Setting | Default | |
+|---|---|---|
+| `MaxVehicles` | `24` | vehicles around you by day |
+| `NightShare` | `0.35` | share of those still out late at night |
+| `Radius` | `1200` | how far from the camera traffic runs, metres |
+| `TruckShare` | `0.2` | share of semis |
+| `SpeedMph` | `35` | cruising speed on the open road |
+| `LitVehicles` | `8` | nearest vehicles casting real headlight beams at night |
+
+## Install
+
+1. In Railroader, turn on **Preferences > Features > Experimental > Allow Unsafe DLL Mods**, then restart the game.
+2. Unzip into `Documents\Railroader\Mods\` (you should get `Mods\Cruisin\`).
+3. On the main menu, open **Mods** and enable Cruisin'.
+
+## Building
+
+Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cruisin/Cruisin.csproj` (`-c Release` makes `bin/Cruisin_<version>.zip`). `tools/build_vehicles.py` makes the models (it uses Ela Meat Packing's mesh tools and copies its semi tractor and cattle trailer).
+
+## License
+
+MIT

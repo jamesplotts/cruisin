@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace Cruisin
+{
+    // The vehicle meshes (Models/*.obj) and their materials, made from one of the game's own lit
+    // materials with its textures cleared. Lamp materials are shared, so all lights switch together.
+    internal static class Models
+    {
+        internal sealed class Kind
+        {
+            public string Name;
+            public ObjMesh Body;
+            public ObjMesh Trailer;        // semis only
+            public float TrailerKingpin;   // where the trailer's kingpin sits in its own model (Unity z)
+            public float Wheelbase;        // front axle to rear axle
+            public float RearAxle;         // rear axle's z in the model
+            public float Length;
+            public bool Semi;
+        }
+
+        internal static readonly List<Kind> Cars = new List<Kind>();
+        internal static readonly List<Kind> Semis = new List<Kind>();
+        internal static Material Headlight, Tail, Template;
+        internal static int Layer;
+        private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
+
+        // 1940s-50s colours.
+        internal static readonly Color[] Paints =
+        {
+            new Color(0.10f, 0.10f, 0.11f), new Color(0.12f, 0.18f, 0.32f), new Color(0.42f, 0.08f, 0.08f),
+            new Color(0.20f, 0.30f, 0.22f), new Color(0.55f, 0.50f, 0.40f), new Color(0.30f, 0.42f, 0.52f),
+            new Color(0.62f, 0.60f, 0.55f), new Color(0.35f, 0.22f, 0.15f), new Color(0.72f, 0.66f, 0.38f),
+            new Color(0.18f, 0.32f, 0.36f), new Color(0.78f, 0.76f, 0.70f),
+        };
+
+        internal static bool Ready => Template != null && Cars.Count > 0;
+
+        // Needs a lit material from the scene; tries again until one is found.
+        internal static bool TryLoad()
+        {
+            if (Ready)
+                return true;
+            if (!FindTemplate())
+                return false;
+            string dir = Path.Combine(ModEntry.Dir ?? "", "Models");
+            ObjMesh Load(string n)
+            {
+                string p = Path.Combine(dir, n + ".obj");
+                if (!File.Exists(p))
+                {
+                    ModEntry.Log?.Warning("Cruisin': missing model " + p);
+                    return null;
+                }
+                return ObjMesh.Read(p, "Cruisin_" + n);
+            }
+            void Add(List<Kind> list, Kind k)
+            {
+                if (k.Body != null && (!k.Semi || k.Trailer != null))
+                    list.Add(k);
+            }
+            ObjMesh tractor = Load("semi-tractor");
+            Add(Cars, new Kind { Name = "sedan", Body = Load("sedan"), Wheelbase = 2.95f, RearAxle = -1.45f, Length = 5.1f });
+            Add(Cars, new Kind { Name = "pickup", Body = Load("pickup"), Wheelbase = 3.1f, RearAxle = -1.5f, Length = 5.0f });
+            Add(Cars, new Kind { Name = "panel truck", Body = Load("panel-truck"), Wheelbase = 3.35f, RearAxle = -1.6f, Length = 5.3f });
+            Add(Semis, new Kind { Name = "van semi", Body = tractor, Trailer = Load("van-trailer"), TrailerKingpin = 0f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.5f, Semi = true });
+            Add(Semis, new Kind { Name = "cattle semi", Body = tractor, Trailer = Load("cattle-trailer"), TrailerKingpin = 3.6f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.0f, Semi = true });
+            ModEntry.Log?.Info($"Cruisin': {Cars.Count} cars and {Semis.Count} semis loaded; material from {Template.shader.name}.");
+            return Ready;
+        }
+
+        private static bool FindTemplate()
+        {
+            if (Template != null)
+                return true;
+            // A plain lit material from one of the map's props (the same kind Ela Meat Packing builds on).
+            foreach (Helpers.PropInstance prop in UnityEngine.Object.FindObjectsByType<Helpers.PropInstance>(FindObjectsSortMode.None))
+            {
+                if (prop == null)
+                    continue;
+                foreach (MeshRenderer r in prop.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    Material m = r != null ? r.sharedMaterial : null;
+                    if (m == null || m.shader == null || !(m.HasProperty("_BaseColor") || m.HasProperty("_Color")))
+                        continue;
+                    string s = m.shader.name;
+                    if (s.Contains("Unlit") || s.Contains("Terrain") || s.Contains("Water") || s.Contains("Tree") || s.Contains("Foliage"))
+                        continue;
+                    Template = m;
+                    Layer = r.gameObject.layer;
+                    break;
+                }
+                if (Template != null)
+                    break;
+            }
+            if (Template == null)
+                return false;
+            Headlight = Emissive("lamp_headlight", new Color(0.96f, 0.94f, 0.80f));
+            Tail = Emissive("lamp_red", new Color(0.82f, 0.08f, 0.06f));
+            return true;
+        }
+
+        internal static Material Get(string name)
+        {
+            if (name == "lamp_headlight" || name == "lamp_amber" || name == "lamp_reverse")
+                return name == "lamp_headlight" ? Headlight : Mat(name);
+            if (name == "lamp_red")
+                return Tail;
+            return Mat(name);
+        }
+
+        private static Material Mat(string name)
+        {
+            if (Mats.TryGetValue(name, out Material m) && m != null)
+                return m;
+            m = new Material(Template) { name = "Cruisin " + name };
+            m.DisableKeyword("_PAINTMAP_ENABLE");
+            m.DisableKeyword("_METALLICSPECGLOSSMAP");
+            m.DisableKeyword("_SPECGLOSSMAP");
+            m.DisableKeyword("_NORMALMAP");
+            m.DisableKeyword("_EMISSION");
+            foreach (int id in m.GetTexturePropertyNameIDs())
+                m.SetTexture(id, null);
+            (Color c, float smooth, float metal) = name switch
+            {
+                "paint" or "cab_paint" => (Color.white, 0.55f, 0.1f),
+                "glass" or "cab_glass" => (new Color(0.14f, 0.2f, 0.25f), 0.9f, 0.1f),
+                "chrome" => (new Color(0.8f, 0.8f, 0.82f), 0.85f, 0.9f),
+                "rubber" => (new Color(0.06f, 0.06f, 0.06f), 0.1f, 0f),
+                "dark" or "frame_iron" => (new Color(0.08f, 0.08f, 0.08f), 0.2f, 0.3f),
+                "wood" or "wood_floor" => (new Color(0.42f, 0.32f, 0.22f), 0.1f, 0f),
+                "trailer_wood" => (new Color(0.55f, 0.45f, 0.33f), 0.1f, 0f),
+                "roof_steel" => (new Color(0.5f, 0.5f, 0.52f), 0.3f, 0.4f),
+                "lamp_amber" => (new Color(0.92f, 0.58f, 0.05f), 0.6f, 0f),
+                "lamp_reverse" => (new Color(0.75f, 0.76f, 0.74f), 0.7f, 0f),
+                _ => (Color.gray, 0.2f, 0f),
+            };
+            Set(m, c, smooth, metal);
+            Mats[name] = m;
+            return m;
+        }
+
+        private static Material Emissive(string name, Color c)
+        {
+            Material m = new Material(Mat("dark")) { name = "Cruisin " + name };
+            Set(m, c, 0.7f, 0f);
+            m.EnableKeyword("_EMISSION");
+            if (m.HasProperty("_EmissionColor"))
+                m.SetColor("_EmissionColor", Color.black);
+            return m;
+        }
+
+        private static void Set(Material m, Color c, float smooth, float metal)
+        {
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
+        }
+
+        // Lights on (dusk to dawn) or off, for every vehicle at once.
+        internal static void SetLamps(bool on)
+        {
+            if (Headlight != null && Headlight.HasProperty("_EmissionColor"))
+                Headlight.SetColor("_EmissionColor", on ? new Color(4.5f, 4.0f, 2.8f) : Color.black);
+            if (Tail != null && Tail.HasProperty("_EmissionColor"))
+                Tail.SetColor("_EmissionColor", on ? new Color(1.6f, 0.08f, 0.04f) : Color.black);
+        }
+
+        // A renderer for a mesh, its paint tinted.
+        internal static GameObject Make(string name, ObjMesh mesh, Transform parent, Color paint)
+        {
+            var go = new GameObject(name) { layer = Layer };
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh.Mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = mesh.Materials.Select(Get).ToArray();
+            for (int i = 0; i < mesh.Materials.Count; i++)
+            {
+                string n = mesh.Materials[i];
+                if (n != "paint" && n != "cab_paint")
+                    continue;
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_BaseColor", paint);
+                block.SetColor("_Color", paint);
+                mr.SetPropertyBlock(block, i);
+            }
+            return go;
+        }
+
+        internal static void Unload()
+        {
+            foreach (Material m in Mats.Values)
+                if (m != null)
+                    UnityEngine.Object.Destroy(m);
+            Mats.Clear();
+            if (Headlight != null) UnityEngine.Object.Destroy(Headlight);
+            if (Tail != null) UnityEngine.Object.Destroy(Tail);
+            Headlight = Tail = Template = null;
+            Cars.Clear();
+            Semis.Clear();
+        }
+    }
+}

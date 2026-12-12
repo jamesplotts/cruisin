@@ -1,0 +1,413 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Effects;
+using Game;
+using Helpers;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace Cruisin
+{
+    // Runs the traffic: keeps the right number of vehicles on the roads near the camera, drives
+    // them, and switches their lights with the game's own dusk and dawn.
+    internal sealed class Traffic : MonoBehaviour
+    {
+        private const float Accel = 1.8f, Brake = 3.5f;
+        private const float JunctionSpeed = 5.5f;    // m/s through a junction (about 12 mph)
+
+        private RoadNet _net;
+        private Transform _root;
+        private readonly List<Vehicle> _vehicles = new List<Vehicle>();
+        private readonly List<Light> _beams = new List<Light>();
+        private IDisposable _clock;
+        private bool _dark;
+        private float _nextCheck, _nextSpawn, _nextBeams;
+        private int _lastPathCount = -1;
+        private bool _filled;
+
+        private static Settings S => Settings.Current;
+
+        private void Start()
+        {
+            var go = new GameObject("Cruisin Root");
+            go.transform.position = Vector3.zero;
+            if (WorldTransformer.TryGetShared(out WorldTransformer wt) && wt != null)
+                wt.AddObjectToMove(go.transform);
+            else
+                go.transform.position = WorldTransformer.GameToWorld(Vector3.zero);
+            _root = go.transform;
+        }
+
+        private void OnDestroy()
+        {
+            Clear();
+            _clock?.Dispose();
+            if (_root != null)
+            {
+                if (WorldTransformer.TryGetShared(out WorldTransformer wt) && wt != null)
+                    wt.RemoveObjectToMove(_root);
+                Destroy(_root.gameObject);
+            }
+            Models.Unload();
+        }
+
+        private void Clear()
+        {
+            foreach (Vehicle v in _vehicles)
+                v.Destroy();
+            _vehicles.Clear();
+            foreach (Light l in _beams)
+                if (l != null)
+                    Destroy(l.gameObject);
+            _beams.Clear();
+        }
+
+        private void Update()
+        {
+            try
+            {
+                if ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+                    && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && Input.GetKeyDown(KeyCode.C))
+                {
+                    S.Enabled = !S.Enabled;
+                    Settings.Save();
+                    if (!S.Enabled)
+                        Clear();
+                    global::Console.Log($"Cruisin': traffic {(S.Enabled ? "on" : "off")}.");
+                }
+                if (!S.Enabled)
+                    return;
+                if (!Prepare())
+                    return;
+                Tick(Mathf.Min(Time.deltaTime, 0.1f));
+            }
+            catch (Exception e)
+            {
+                ModEntry.Log?.Error("Cruisin': " + e);
+                S.Enabled = false;
+                Clear();
+            }
+        }
+
+        // Models, the road network (rebuilt when the map's roads change) and the night switch.
+        private bool Prepare()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now < _nextCheck)
+                return _net != null && _net.Edges.Count > 0;
+            _nextCheck = now + 10f;
+            if (!Models.TryLoad() || TrainController.Shared == null || Track.Graph.Shared == null)
+                return false;
+            int count = RoadNet.RoadPaths().Count;
+            if (count > 0 && count == _lastPathCount && (_net == null || _net.SourceCount != count))
+            {
+                Clear();
+                _net = RoadNet.Build(count);
+                _filled = false;
+            }
+            _lastPathCount = count;
+            if (_clock == null && ClockDriver.Instance != null)
+                _clock = ClockDriver.Instance.ScheduleByLightLevel(0.70f, 0.80f, 0.0005f, on =>
+                {
+                    _dark = on;
+                    Models.SetLamps(on);
+                });
+            return _net != null && _net.Edges.Count > 0;
+        }
+
+        private Vector3 Camera()
+        {
+            Camera c = UnityEngine.Camera.main;
+            return c != null ? WorldTransformer.WorldToGame(c.transform.position) : Vector3.zero;
+        }
+
+        private void Tick(float dt)
+        {
+            Vector3 cam = Camera();
+            double now = TimeWeather.Now.TotalSeconds;
+            float hour = TimeWeather.Now.Hours;
+
+            // Despawn what has wandered off.
+            for (int i = _vehicles.Count - 1; i >= 0; i--)
+                if (Edge.Flat(_vehicles[i].Front, cam) > S.Radius + 300f)
+                {
+                    _vehicles[i].Destroy();
+                    _vehicles.RemoveAt(i);
+                }
+
+            // Keep the numbers up: fewer late at night.
+            bool night = hour < 6f || hour >= 21f;
+            int want = Mathf.RoundToInt(S.MaxVehicles * (night ? Mathf.Clamp01(S.NightShare) : hour < 7f || hour >= 19f ? 0.6f : 1f));
+            if (_vehicles.Count < want && Time.realtimeSinceStartup >= _nextSpawn)
+            {
+                _nextSpawn = Time.realtimeSinceStartup + (_filled ? 1.5f : 0f);
+                Spawn(cam, !_filled);
+                if (_vehicles.Count >= want)
+                    _filled = true;
+            }
+            else if (_vehicles.Count > want + 2 && Time.realtimeSinceStartup >= _nextSpawn)
+            {
+                // Too many for the hour: send one home (the farthest parked one, or the farthest).
+                Vehicle far = _vehicles.OrderByDescending(v => (v.Parked != null ? 1e6f : 0f) + Edge.Flat(v.Front, cam)).First();
+                if (Edge.Flat(far.Front, cam) > 300f)
+                {
+                    far.Destroy();
+                    _vehicles.Remove(far);
+                }
+                _nextSpawn = Time.realtimeSinceStartup + 5f;
+            }
+
+            foreach (Vehicle v in _vehicles.ToList())
+            {
+                if (v.Parked != null)
+                {
+                    if (now >= v.ParkedUntil)
+                    {
+                        List<(Edge, bool)> trip = Trip(v.Parked, hour);
+                        if (trip != null)
+                            v.Leave(trip);
+                        else
+                            v.ParkedUntil = now + 600;
+                    }
+                    continue;
+                }
+                if (v.Turning)
+                {
+                    v.Advance(dt);
+                    continue;
+                }
+                float target = TargetSpeed(v);
+                v.Speed = Mathf.Clamp(target, v.Speed - Brake * dt, v.Speed + Accel * dt);
+                v.Speed = Mathf.Max(0f, v.Speed);
+                if (!v.Advance(dt))
+                    Arrive(v, now);
+            }
+
+            if (Time.realtimeSinceStartup >= _nextBeams)
+            {
+                _nextBeams = Time.realtimeSinceStartup + 1f;
+                Beams(cam);
+            }
+        }
+
+        // At the end of its trip: park a while at a dead end, else carry on somewhere new.
+        private void Arrive(Vehicle v, double now)
+        {
+            Node at = v.Current.forward ? v.Current.edge.B : v.Current.edge.A;
+            if (at.DeadEnd || Random.value < 0.3f)
+            {
+                v.Parked = at;
+                float minutes = at.Work ? Random.Range(60f, 480f) : Random.Range(5f, 90f);
+                v.ParkedUntil = now + minutes * 60f;
+                return;
+            }
+            List<(Edge, bool)> trip = Trip(at, TimeWeather.Now.Hours, v.Current.edge);
+            if (trip != null)
+                v.Continue(trip);
+            else
+            {
+                v.Parked = at;
+                v.ParkedUntil = now + 600;
+            }
+        }
+
+        // Somewhere to go from a node: to work by day, home or anywhere otherwise; a short wander
+        // when there's no way to the place picked.
+        private List<(Edge, bool)> Trip(Node from, float hour, Edge cameBy = null)
+        {
+            bool workHours = hour >= 6.5f && hour < 17.5f;
+            List<Node> pool = workHours && Random.value < 0.55f
+                ? _net.Nodes.Where(n => n.Work).ToList()
+                : _net.Nodes.Where(n => n.DeadEnd).ToList();
+            Vector3 cam = Camera();
+            pool = pool.Where(n => n != from && Edge.Flat(n.Pos, cam) < S.Radius * 1.5f).ToList();
+            for (int tries = 0; tries < 4 && pool.Count > 0; tries++)
+            {
+                Node to = pool[Random.Range(0, pool.Count)];
+                List<(Edge, bool)> legs = _net.Route(from, to);
+                if (legs != null && legs.Count > 0)
+                    return legs;
+            }
+            return Wander(from, cameBy, 6);
+        }
+
+        private static List<(Edge, bool)> Wander(Node from, Edge cameBy, int count)
+        {
+            var legs = new List<(Edge, bool)>();
+            Node at = from;
+            Edge last = cameBy;
+            for (int i = 0; i < count; i++)
+            {
+                var ways = at.Edges.Where(e => e != last).ToList();
+                if (ways.Count == 0)
+                    ways = at.Edges.ToList();
+                if (ways.Count == 0)
+                    break;
+                Edge e = ways[Random.Range(0, ways.Count)];
+                legs.Add((e, e.A == at));
+                at = e.Other(at);
+                last = e;
+                if (at.DeadEnd)
+                    break;
+            }
+            return legs.Count > 0 ? legs : null;
+        }
+
+        // How fast it may go now: its cruise, slower for curves and junctions ahead, for the
+        // vehicle in front, and stopping short of a crossing with a train on or near it.
+        private float TargetSpeed(Vehicle v)
+        {
+            float target = v.Cruise;
+            float look = 70f;
+            float along = 0f;
+            Vector3 dir0;
+            Vehicle.LanePoint(v.Current, v.S, out dir0);
+            for (int li = v.Leg; li < v.Legs.Count && along < look; li++)
+            {
+                var (edge, forward) = v.Legs[li];
+                float start = li == v.Leg ? v.S : 0f;
+                float rest = edge.Length - start;
+                // Crossings on this leg ahead of it.
+                foreach (Crossing c in edge.Crossings)
+                {
+                    float cs = forward ? c.S : edge.Length - c.S;
+                    float d = along + (cs - start);
+                    if (cs < start - 1f || d > look)
+                        continue;
+                    if (c.Busy())
+                        target = Mathf.Min(target, StopWithin(d - 8f));
+                    else
+                        target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
+                }
+                // Curves: heading change over the next stretch.
+                for (float k = 10f; k <= Mathf.Min(rest, look - along); k += 10f)
+                {
+                    Vehicle.LanePoint((edge, forward), start + k, out Vector3 dk);
+                    float turn = Vector3.Angle(dir0, dk) * Mathf.Deg2Rad;
+                    if (turn > 0.05f)
+                    {
+                        float radius = (along + k) / turn;
+                        float vmax = Mathf.Sqrt(2.2f * radius);
+                        target = Mathf.Min(target, Mathf.Sqrt(vmax * vmax + 2f * Brake * 0.6f * Mathf.Max(0f, along + k - 10f)));
+                    }
+                }
+                along += rest;
+                Node end = forward ? edge.B : edge.A;
+                if (li + 1 < v.Legs.Count && end.Edges.Count >= 3)
+                    target = Mathf.Min(target, Mathf.Sqrt(JunctionSpeed * JunctionSpeed + 2f * Brake * 0.6f * along));
+                if (li + 1 >= v.Legs.Count)
+                    target = Mathf.Min(target, StopWithin(along - 2f));
+            }
+            // The vehicle ahead in the same lane.
+            foreach (Vehicle o in _vehicles)
+            {
+                if (o == v || o.Parked != null && Edge.Flat(o.Front, v.Front) > 30f)
+                    continue;
+                float gap = GapTo(v, o);
+                if (gap < 0f)
+                    continue;
+                float room = gap - (v.Kind.Length + o.Kind.Length) * 0.5f - 4f;
+                target = Mathf.Min(target, Mathf.Min(StopWithin(room), (o.Parked != null ? 0f : o.Speed) + Mathf.Max(0f, room) * 0.4f));
+            }
+            return Mathf.Max(0f, target);
+        }
+
+        private static float StopWithin(float d) => d <= 0f ? 0f : Mathf.Sqrt(2f * Brake * 0.7f * d);
+
+        // How far ahead o is along v's way (same lane, same direction), or -1 when it isn't ahead.
+        private static float GapTo(Vehicle v, Vehicle o)
+        {
+            if (o.Parked != null)
+            {
+                // A parked vehicle stands at the end of v's last leg's node only.
+                return -1f;
+            }
+            float along = 0f;
+            for (int li = v.Leg; li < v.Legs.Count && li <= v.Leg + 2; li++)
+            {
+                var leg = v.Legs[li];
+                float start = li == v.Leg ? v.S : 0f;
+                if (o.Current.edge == leg.edge && o.Current.forward == leg.forward && o.S > start)
+                    return along + (o.S - start);
+                along += leg.edge.Length - start;
+                if (along > 80f)
+                    break;
+            }
+            return -1f;
+        }
+
+        // A new vehicle on a road near the camera, out of the way of the others.
+        private void Spawn(Vector3 cam, bool initial)
+        {
+            float min = initial ? 60f : 220f;
+            var near = _net.Edges.Where(e => e.P.Any(p => { float d = Edge.Flat(p, cam); return d < S.Radius && d > min; })).ToList();
+            if (near.Count == 0)
+                return;
+            bool semi = Models.Semis.Count > 0 && Random.value < S.TruckShare;
+            List<Models.Kind> kinds = semi ? Models.Semis : Models.Cars;
+            Models.Kind kind = kinds[Random.Range(0, kinds.Count)];
+            for (int tries = 0; tries < 8; tries++)
+            {
+                Edge e = near[Random.Range(0, near.Count)];
+                if (e.Length < kind.Length + 4f)
+                    continue;
+                bool forward = Random.value < 0.5f;
+                float s = Random.Range(kind.Length, e.Length - 2f);
+                Vector3 p = Vehicle.LanePoint((e, forward), s, out _);
+                float d = Edge.Flat(p, cam);
+                if (d < min || d > S.Radius)
+                    continue;
+                if (_vehicles.Any(o => Edge.Flat(o.Front, p) < 25f))
+                    continue;
+                var legs = new List<(Edge, bool)> { (e, forward) };
+                Node next = forward ? e.B : e.A;
+                List<(Edge, bool)> on = Trip(next, TimeWeather.Now.Hours, e);
+                if (on != null)
+                    legs.AddRange(on);
+                var v = new Vehicle(kind, _root, Models.Paints[Random.Range(0, Models.Paints.Length)])
+                {
+                    Cruise = S.SpeedMph * 0.447f * Random.Range(0.85f, 1.1f) * (semi ? 0.85f : 1f),
+                };
+                v.Start(legs, s);
+                v.Speed = v.Cruise * 0.8f;
+                v.Pose();
+                _vehicles.Add(v);
+                return;
+            }
+        }
+
+        // At night, real headlight beams on the nearest few vehicles that are moving.
+        private void Beams(Vector3 cam)
+        {
+            int n = _dark ? Mathf.Max(0, S.LitVehicles) : 0;
+            while (_beams.Count < n)
+            {
+                var go = new GameObject("Cruisin Beam");
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.color = new Color(1f, 0.9f, 0.7f);
+                l.range = 30f;
+                l.spotAngle = 70f;
+                l.intensity = 2.5f;
+                l.shadows = LightShadows.None;
+                _beams.Add(l);
+            }
+            var lit = _vehicles.Where(v => v.Parked == null && v.Body != null).OrderBy(v => Edge.Flat(v.Front, cam)).Take(n).ToList();
+            for (int i = 0; i < _beams.Count; i++)
+            {
+                Light l = _beams[i];
+                if (i >= lit.Count || i >= n)
+                {
+                    l.enabled = false;
+                    continue;
+                }
+                Vehicle v = lit[i];
+                l.transform.SetParent(v.Body, false);
+                l.transform.localPosition = new Vector3(0f, 0.9f, v.Kind.Semi ? 4.5f : 2.6f);
+                l.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+                l.enabled = true;
+            }
+        }
+    }
+}

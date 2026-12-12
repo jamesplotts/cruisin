@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Map.Runtime.MaskComponents;
+using Model;
+using Model.Ops;
+using Track;
+using Helpers;
+using UnityEngine;
+
+namespace Cruisin
+{
+    // A road between two junctions (or a junction and a dead end), as points in game coordinates.
+    internal sealed class Edge
+    {
+        public int Id;
+        public List<Vector3> P = new List<Vector3>();
+        public float[] S;          // distance along at each point
+        public Node A, B;
+        public float Length;
+        public List<Crossing> Crossings = new List<Crossing>();
+
+        public void Finish()
+        {
+            S = new float[P.Count];
+            for (int i = 1; i < P.Count; i++)
+                S[i] = S[i - 1] + Flat(P[i - 1], P[i]);
+            Length = S[S.Length - 1];
+        }
+
+        // Point and direction at a distance from A.
+        public Vector3 At(float s, out Vector3 dir)
+        {
+            s = Mathf.Clamp(s, 0f, Length);
+            int i = Array.BinarySearch(S, s);
+            if (i < 0)
+                i = ~i;
+            i = Mathf.Clamp(i, 1, P.Count - 1);
+            float span = S[i] - S[i - 1];
+            float t = span > 1e-4f ? (s - S[i - 1]) / span : 0f;
+            dir = P[i] - P[i - 1];
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+            return Vector3.Lerp(P[i - 1], P[i], t);
+        }
+
+        public Node Other(Node n) => n == A ? B : A;
+
+        internal static float Flat(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+    }
+
+    internal sealed class Node
+    {
+        public int Id;
+        public Vector3 Pos;
+        public List<Edge> Edges = new List<Edge>();
+        public bool Work;          // a dead end by an industry
+        public bool DeadEnd => Edges.Count == 1;
+    }
+
+    // Where a road crosses the railroad, with the track there.
+    internal sealed class Crossing
+    {
+        public float S;            // distance along the edge from A
+        public Vector3 Pos;
+        private float _checkedAt = -10f;
+        private bool _busy;
+
+        // A train on the crossing or coming up to it.
+        public bool Busy()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now - _checkedAt < 0.5f)
+                return _busy;
+            _checkedAt = now;
+            _busy = false;
+            try
+            {
+                TrainController tc = TrainController.Shared;
+                if (tc == null)
+                    return false;
+                foreach (Car car in tc.Cars)
+                {
+                    if (car == null || car.IsInBardo)
+                        continue;
+                    Vector3 c = car.GetCenterPosition(tc.Graph);
+                    float d = Edge.Flat(c, Pos);
+                    if (d < 14f || (d < 90f && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
+                    {
+                        _busy = true;
+                        break;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                _busy = false;
+            }
+            return _busy;
+        }
+
+        private bool Approaching(Car car, Vector3 center)
+        {
+            try
+            {
+                Vector3 f = TrainController.Shared.Graph.GetPosition(car.LocationF) - center;
+                Vector3 to = Pos - center;
+                return Vector3.Dot(f, to) * Mathf.Sign(car.velocity) > 0f;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+    }
+
+    // The roads of the loaded map (the game's own and any mod's), joined where they meet.
+    internal sealed class RoadNet
+    {
+        private const float Step = 3f;          // sample spacing along a road
+        private const float JoinDist = 12f;     // a road end this close to another road joins it
+        private const float Cell = 25f;
+
+        public readonly List<Edge> Edges = new List<Edge>();
+        public readonly List<Node> Nodes = new List<Node>();
+        public int SourceCount;
+
+        public static RoadNet Build(int pathCount)
+        {
+            var net = new RoadNet { SourceCount = pathCount };
+            List<List<Vector3>> roads = ReadRoads();
+            if (roads.Count == 0)
+                return net;
+
+            // Grid of every sample, for finding where a road end meets another road.
+            var grid = new Dictionary<(int, int), List<(int road, int idx)>>();
+            for (int r = 0; r < roads.Count; r++)
+                for (int i = 0; i < roads[r].Count; i++)
+                {
+                    var key = CellOf(roads[r][i]);
+                    if (!grid.TryGetValue(key, out var list))
+                        grid[key] = list = new List<(int, int)>();
+                    list.Add((r, i));
+                }
+
+            // Union-find over (road, index) break points.
+            var parent = new Dictionary<(int, int), (int, int)>();
+            (int, int) Find((int, int) k)
+            {
+                if (!parent.TryGetValue(k, out var p))
+                {
+                    parent[k] = k;
+                    return k;
+                }
+                if (p.Equals(k))
+                    return k;
+                var root = Find(p);
+                parent[k] = root;
+                return root;
+            }
+            void Union((int, int) a, (int, int) b) => parent[Find(a)] = Find(b);
+
+            var breaks = new List<SortedSet<int>>();
+            for (int r = 0; r < roads.Count; r++)
+                breaks.Add(new SortedSet<int> { 0, roads[r].Count - 1 });
+
+            for (int r = 0; r < roads.Count; r++)
+            {
+                foreach (int end in new[] { 0, roads[r].Count - 1 })
+                {
+                    Vector3 p = roads[r][end];
+                    var (cx, cz) = CellOf(p);
+                    (int road, int idx) best = (-1, -1);
+                    float bestD = JoinDist;
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            if (!grid.TryGetValue((cx + dx, cz + dz), out var list))
+                                continue;
+                            foreach (var (road, idx) in list)
+                            {
+                                if (road == r && Math.Abs(idx - end) * Step < 40f)
+                                    continue;
+                                float d = Edge.Flat(p, roads[road][idx]);
+                                if (d < bestD && Mathf.Abs(p.y - roads[road][idx].y) < 4f)
+                                {
+                                    bestD = d;
+                                    best = (road, idx);
+                                }
+                            }
+                        }
+                    if (best.road < 0)
+                        continue;
+                    // Snap to the other road's end when it's close to it.
+                    int n = roads[best.road].Count;
+                    int at = best.idx <= 2 ? 0 : best.idx >= n - 3 ? n - 1 : best.idx;
+                    breaks[best.road].Add(at);
+                    Union((r, end), (best.road, at));
+                }
+            }
+
+            // Nodes: one per union-find root among break points.
+            var nodeOf = new Dictionary<(int, int), Node>();
+            var members = new Dictionary<Node, List<Vector3>>();
+            for (int r = 0; r < roads.Count; r++)
+                foreach (int b in breaks[r])
+                {
+                    var root = Find((r, b));
+                    if (!nodeOf.TryGetValue(root, out Node node))
+                    {
+                        node = new Node { Id = net.Nodes.Count };
+                        net.Nodes.Add(node);
+                        nodeOf[root] = node;
+                        members[node] = new List<Vector3>();
+                    }
+                    nodeOf[(r, b)] = node;
+                    members[node].Add(roads[r][b]);
+                }
+            foreach (Node node in net.Nodes)
+            {
+                Vector3 sum = Vector3.zero;
+                foreach (Vector3 v in members[node])
+                    sum += v;
+                node.Pos = sum / members[node].Count;
+            }
+
+            // Edges between consecutive break points, ending exactly at their nodes.
+            for (int r = 0; r < roads.Count; r++)
+            {
+                int[] bs = breaks[r].ToArray();
+                for (int k = 0; k + 1 < bs.Length; k++)
+                {
+                    Node a = nodeOf[(r, bs[k])], b = nodeOf[(r, bs[k + 1])];
+                    var e = new Edge { Id = net.Edges.Count, A = a, B = b };
+                    e.P.Add(a.Pos);
+                    for (int i = bs[k] + 1; i < bs[k + 1]; i++)
+                        e.P.Add(roads[r][i]);
+                    e.P.Add(b.Pos);
+                    e.Finish();
+                    if (e.Length < 2f)
+                        continue;
+                    net.Edges.Add(e);
+                    a.Edges.Add(e);
+                    b.Edges.Add(e);
+                }
+            }
+
+            net.FindCrossings();
+            net.MarkWork();
+            ModEntry.Log?.Info($"Cruisin': {roads.Count} roads, {net.Edges.Sum(e => e.Length) / 1000f:0.0} km, {net.Nodes.Count(n => n.Edges.Count >= 3)} junctions, {net.Nodes.Count(n => n.DeadEnd)} dead ends ({net.Nodes.Count(n => n.Work)} by industries), {net.Edges.Sum(e => e.Crossings.Count)} grade crossings.");
+            return net;
+        }
+
+        private static (int, int) CellOf(Vector3 p) => (Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
+
+        internal static List<RiverPath> RoadPaths() =>
+            UnityEngine.Object.FindObjectsByType<RiverPath>(FindObjectsSortMode.None)
+                .Where(p => p != null && p.style == RiverPath.RiverPathStyle.Road && p.points != null && p.points.Count >= 2)
+                .ToList();
+
+        // Every road as points every few metres along its middle, in game coordinates.
+        private static List<List<Vector3>> ReadRoads()
+        {
+            var roads = new List<List<Vector3>>();
+            foreach (RiverPath path in RoadPaths())
+            {
+                try
+                {
+                    var pts = new List<Vector3>();
+                    float y = path.yOffset;
+                    for (int i = 1; i < path.points.Count; i++)
+                    {
+                        Core.BezierCurve c = path.MakeCurve(i);
+                        float len = c.CalculateLength();
+                        int n = Mathf.Max(1, Mathf.CeilToInt(len / Step));
+                        for (int k = i == 1 ? 0 : 1; k <= n; k++)
+                        {
+                            float t = c.ParameterForDistance(len * k / n, 0.05f);
+                            Vector3 w = c.GetPoint(t) + Vector3.up * y;
+                            pts.Add(WorldTransformer.WorldToGame(w));
+                        }
+                    }
+                    if (pts.Count >= 2)
+                        roads.Add(pts);
+                }
+                catch (Exception e)
+                {
+                    ModEntry.Log?.Warning("Cruisin': skipped a road: " + e.Message);
+                }
+            }
+            return roads;
+        }
+
+        // Track within a few metres of a road (at about the same height) is a grade crossing.
+        private void FindCrossings()
+        {
+            Graph graph = Graph.Shared;
+            if (graph == null)
+                return;
+            var grid = new Dictionary<(int, int), List<Vector3>>();
+            foreach (TrackSegment seg in graph.Segments)
+            {
+                float len = seg.GetLength();
+                for (float d = 0f; d <= len; d += 3f)
+                {
+                    seg.GetPositionRotationAtDistance(d, TrackSegment.End.A, PositionAccuracy.Standard, out Vector3 pos, out _);
+                    var key = CellOf(pos);
+                    if (!grid.TryGetValue(key, out var list))
+                        grid[key] = list = new List<Vector3>();
+                    list.Add(pos);
+                }
+            }
+            foreach (Edge e in Edges)
+            {
+                float runStart = -1f, last = -1f;
+                Vector3 runPos = Vector3.zero;
+                for (int i = 0; i < e.P.Count; i++)
+                {
+                    bool near = false;
+                    var (cx, cz) = CellOf(e.P[i]);
+                    for (int dx = -1; dx <= 1 && !near; dx++)
+                        for (int dz = -1; dz <= 1 && !near; dz++)
+                            if (grid.TryGetValue((cx + dx, cz + dz), out var list))
+                                foreach (Vector3 t in list)
+                                    if (Edge.Flat(t, e.P[i]) < 3.5f && Mathf.Abs(t.y - e.P[i].y) < 3f)
+                                    {
+                                        near = true;
+                                        break;
+                                    }
+                    if (near)
+                    {
+                        if (runStart < 0f)
+                        {
+                            runStart = e.S[i];
+                            runPos = e.P[i];
+                        }
+                        last = e.S[i];
+                    }
+                    else if (runStart >= 0f)
+                    {
+                        float mid = (runStart + last) / 2f;
+                        e.Crossings.Add(new Crossing { S = mid, Pos = e.At(mid, out _) });
+                        runStart = -1f;
+                    }
+                }
+                if (runStart >= 0f)
+                {
+                    float mid = (runStart + last) / 2f;
+                    e.Crossings.Add(new Crossing { S = mid, Pos = e.At(mid, out _) });
+                }
+            }
+        }
+
+        // Dead ends near an industry are where people go to work.
+        private void MarkWork()
+        {
+            try
+            {
+                OpsController ops = OpsController.Shared;
+                if (ops?.AllIndustries == null)
+                    return;
+                var spots = ops.AllIndustries.Where(i => i != null).Select(i => i.Position).ToList();
+                foreach (Node n in Nodes)
+                    if (n.DeadEnd && spots.Any(s => Edge.Flat(s, n.Pos) < 250f))
+                        n.Work = true;
+            }
+            catch (Exception e)
+            {
+                ModEntry.Log?.Warning("Cruisin': couldn't find the industries: " + e.Message);
+            }
+        }
+
+        // Shortest way between two nodes, as (edge, forward) legs. Null when there's none.
+        public List<(Edge edge, bool forward)> Route(Node from, Node to)
+        {
+            if (from == to)
+                return null;
+            var dist = new Dictionary<Node, float> { [from] = 0f };
+            var via = new Dictionary<Node, Edge>();
+            var open = new List<Node> { from };
+            var done = new HashSet<Node>();
+            while (open.Count > 0)
+            {
+                int bi = 0;
+                for (int i = 1; i < open.Count; i++)
+                    if (dist[open[i]] < dist[open[bi]])
+                        bi = i;
+                Node n = open[bi];
+                open.RemoveAt(bi);
+                if (n == to)
+                    break;
+                if (!done.Add(n))
+                    continue;
+                foreach (Edge e in n.Edges)
+                {
+                    Node m = e.Other(n);
+                    float d = dist[n] + e.Length;
+                    if (!dist.TryGetValue(m, out float old) || d < old)
+                    {
+                        dist[m] = d;
+                        via[m] = e;
+                        open.Add(m);
+                    }
+                }
+            }
+            if (!via.ContainsKey(to))
+                return null;
+            var legs = new List<(Edge, bool)>();
+            for (Node n = to; n != from;)
+            {
+                Edge e = via[n];
+                Node prev = e.Other(n);
+                legs.Add((e, e.A == prev));
+                n = prev;
+            }
+            legs.Reverse();
+            return legs;
+        }
+    }
+}
