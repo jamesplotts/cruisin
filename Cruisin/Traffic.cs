@@ -190,7 +190,16 @@ namespace Cruisin
                     v.Advance(dt);
                     continue;
                 }
+                v.HeldAt = null;
                 float target = TargetSpeed(v);
+                if (v.HeldAt != null && v.Speed < 0.3f && !v.Kind.Semi)
+                {
+                    v.HeldFor += dt;
+                    if (v.HeldFor >= UTurnAfter && Time.realtimeSinceStartup - v.HeldAt.LastUTurn > 4f && TryUTurn(v))
+                        continue;
+                }
+                else
+                    v.HeldFor = 0f;
                 v.Speed = Mathf.Clamp(target, v.Speed - Brake * dt, v.Speed + Accel * dt);
                 v.Speed = Mathf.Max(0f, v.Speed);
                 bool going = v.Advance(dt);
@@ -208,6 +217,27 @@ namespace Cruisin
                 _nextBeams = Time.realtimeSinceStartup + 1f;
                 Beams(cam);
             }
+        }
+
+        // Fed up waiting for a stopped train: back along this road and off somewhere else, by a way
+        // that doesn't use this road (or to the dead end behind it, if that's all there is).
+        private const float UTurnAfter = 30f;
+
+        private bool TryUTurn(Vehicle v)
+        {
+            var (edge, forward) = v.Current;
+            Node behind = forward ? edge.A : edge.B;
+            var legs = new List<(Edge, bool)> { (edge, !forward) };
+            if (!behind.DeadEnd)
+            {
+                List<(Edge, bool)> on = Trip(behind, TimeWeather.Now.Hours, edge, edge);
+                if (on != null && on[0].Item1 != edge)
+                    legs.AddRange(on);
+            }
+            v.HeldAt.LastUTurn = Time.realtimeSinceStartup;
+            Junctions.Forget(v);
+            v.UTurn(legs, edge.Length - v.S);
+            return true;
         }
 
         // At the end of its trip: park a while at a dead end, else carry on somewhere new.
@@ -234,7 +264,7 @@ namespace Cruisin
 
         // Somewhere to go from a node: to work by day, home or anywhere otherwise; a short wander
         // when there's no way to the place picked.
-        private List<(Edge, bool)> Trip(Node from, float hour, Edge cameBy = null)
+        private List<(Edge, bool)> Trip(Node from, float hour, Edge cameBy = null, Edge avoid = null)
         {
             bool workHours = hour >= 6.5f && hour < 17.5f;
             List<Node> pool = workHours && Random.value < 0.55f
@@ -245,7 +275,7 @@ namespace Cruisin
             for (int tries = 0; tries < 4 && pool.Count > 0; tries++)
             {
                 Node to = pool[Random.Range(0, pool.Count)];
-                List<(Edge, bool)> legs = _net.Route(from, to);
+                List<(Edge, bool)> legs = _net.Route(from, to, avoid);
                 if (legs != null && legs.Count > 0)
                     return legs;
             }
@@ -320,7 +350,11 @@ namespace Cruisin
                     if (cs < start - 1f || d > look)
                         continue;
                     if (c.Busy() || blocked < d + 4f + v.Kind.Reach + 1f)
+                    {
                         target = Mathf.Min(target, StopWithin(d - 8f));
+                        if (d < 16f && blocked > d - 8f && c.Stalled)
+                            v.HeldAt = c;     // first in line, and the train isn't going anywhere
+                    }
                     else
                         target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
                 }

@@ -25,6 +25,8 @@ namespace Cruisin
         public Node Destination;                   // where its trip ends
         public Node Parked;                        // standing at a node until ParkedUntil (game seconds)
         public double ParkedUntil;
+        public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
+        public float HeldFor;                      // seconds waited there
         private float _turn = -1f;                 // >= 0 while swinging round to leave the way it came
         private Quaternion _turnFrom, _turnTo;
 
@@ -141,6 +143,20 @@ namespace Cruisin
                 _turnTo = _body.rotation;
                 _turn = 0f;
             }
+        }
+
+        // Turns round where it stands and heads off on a new trip, the first leg back along this road.
+        public void UTurn(List<(Edge, bool)> legs, float s)
+        {
+            Quaternion before = _body.rotation;
+            HeldAt = null;
+            HeldFor = 0f;
+            Speed = 0f;
+            Start(legs, s);
+            Pose();
+            _turnFrom = before;
+            _turnTo = _body.rotation;
+            _turn = 0f;
         }
 
         public bool Turning => _turn >= 0f;

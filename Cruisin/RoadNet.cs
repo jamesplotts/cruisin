@@ -68,7 +68,11 @@ namespace Cruisin
         public float S;            // distance along the edge from A
         public Vector3 Pos;
         private float _checkedAt = -10f;
-        private bool _busy;
+        private bool _busy, _moving;
+        public float LastUTurn = -100f;      // when a vehicle last gave up waiting here (realtime)
+
+        // Busy, and nothing near it is moving: a train stopped on or by the crossing.
+        public bool Stalled => Busy() && !_moving;
 
         // A train on the crossing or coming up to it.
         public bool Busy()
@@ -78,6 +82,7 @@ namespace Cruisin
                 return _busy;
             _checkedAt = now;
             _busy = false;
+            _moving = false;
             try
             {
                 TrainController tc = TrainController.Shared;
@@ -89,16 +94,19 @@ namespace Cruisin
                         continue;
                     Vector3 c = car.GetCenterPosition(tc.Graph);
                     float d = Edge.Flat(c, Pos);
-                    if (d < 14f || (d < 90f && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
-                    {
+                    if (d >= 90f)
+                        continue;
+                    bool moving = Mathf.Abs(car.velocity) > 0.2f;
+                    if (moving)
+                        _moving = true;
+                    if (d < 14f || (moving && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
                         _busy = true;
-                        break;
-                    }
                 }
             }
             catch (Exception)
             {
                 _busy = false;
+                _moving = false;
             }
             return _busy;
         }
@@ -436,7 +444,7 @@ namespace Cruisin
         }
 
         // Shortest way between two nodes, as (edge, forward) legs. Null when there's none.
-        public List<(Edge edge, bool forward)> Route(Node from, Node to)
+        public List<(Edge edge, bool forward)> Route(Node from, Node to, Edge avoid = null)
         {
             if (from == to)
                 return null;
@@ -458,6 +466,8 @@ namespace Cruisin
                     continue;
                 foreach (Edge e in n.Edges)
                 {
+                    if (e == avoid)
+                        continue;
                     Node m = e.Other(n);
                     float d = dist[n] + e.Length;
                     if (!dist.TryGetValue(m, out float old) || d < old)
