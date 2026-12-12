@@ -354,6 +354,28 @@ namespace Cruisin
                         if (near < 10f && blocked > near - 1.5f - v.Kind.Overhang && c.Stalled)
                             v.HeldAt = c;     // first in line, and the train isn't going anywhere
                     }
+                    else if (c.StopFirst && !(v.StopDone == c && v.Odometer - v.StopDoneAt < 2f * c.Half + 40f))
+                    {
+                        // A train standing by but not across the road: stop at the line, then go.
+                        if (near < 0.5f)
+                            continue;
+                        float line = near - 1.5f - v.Kind.Overhang;
+                        target = Mathf.Min(target, StopWithin(line));
+                        if (line < 3f && v.Speed < 0.3f)
+                        {
+                            if (v.StopAt != c)
+                            {
+                                v.StopAt = c;
+                                v.StopSince = Time.realtimeSinceStartup;
+                            }
+                            else if (Time.realtimeSinceStartup - v.StopSince > 1.5f)
+                            {
+                                v.StopDone = c;
+                                v.StopDoneAt = v.Odometer;
+                                v.StopAt = null;
+                            }
+                        }
+                    }
                     else
                         target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
                 }

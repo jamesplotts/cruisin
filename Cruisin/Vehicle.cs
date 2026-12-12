@@ -25,6 +25,8 @@ namespace Cruisin
         public Node Destination;                   // where its trip ends
         public Node Parked;                        // standing at a node until ParkedUntil (game seconds)
         public double ParkedUntil;
+        public Crossing StopAt, StopDone;          // stop-and-go at a crossing with a train standing by it
+        public float StopSince, StopDoneAt;
         public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
         public float HeldFor;                      // seconds waited there
         private float _turn = -1f;                 // >= 0 while swinging round to leave the way it came

@@ -68,48 +68,109 @@ namespace Cruisin
         public float S;            // distance along the edge from A (middle of the crossing)
         public float Half = 6f;    // road either side of S that's close enough to the track to be fouled
         public Vector3 Pos;
+        public readonly List<Vector3> Core = new List<Vector3>();   // road points right over the track
         private float _checkedAt = -10f;
-        private bool _busy, _moving;
+        private bool _approach, _blocked, _moving, _standing;
         public float LastUTurn = -100f;      // when a vehicle last gave up waiting here (realtime)
 
-        // Busy, and nothing near it is moving: a train stopped on or by the crossing.
-        public bool Stalled => Busy() && !_moving;
-
-        // A train on the crossing or coming up to it.
+        // Wait: a train moving on or near the crossing or coming up to it, or a car standing across the road.
         public bool Busy()
+        {
+            Check();
+            return _approach || _blocked;
+        }
+
+        // A car standing across the road with nothing nearby moving: it isn't going to clear soon.
+        public bool Stalled
+        {
+            get
+            {
+                Check();
+                return _blocked && !_moving;
+            }
+        }
+
+        // Clear, but a train is standing near it: stop, look, then go over.
+        public bool StopFirst
+        {
+            get
+            {
+                Check();
+                return !_approach && !_blocked && _standing;
+            }
+        }
+
+        private void Check()
         {
             float now = Time.realtimeSinceStartup;
             if (now - _checkedAt < 0.5f)
-                return _busy;
+                return;
             _checkedAt = now;
-            _busy = false;
-            _moving = false;
+            _approach = _blocked = _moving = _standing = false;
             try
             {
                 TrainController tc = TrainController.Shared;
                 if (tc == null)
-                    return false;
+                    return;
                 foreach (Car car in tc.Cars)
                 {
                     if (car == null || car.IsInBardo)
                         continue;
                     Vector3 c = car.GetCenterPosition(tc.Graph);
                     float d = Edge.Flat(c, Pos);
-                    if (d >= 90f + Half)
+                    if (d >= 90f + Half + car.carLength * 0.5f)
                         continue;
                     bool moving = Mathf.Abs(car.velocity) > 0.2f;
                     if (moving)
+                    {
                         _moving = true;
-                    if (d < 14f + Half || (moving && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
-                        _busy = true;
+                        if (d < 14f + Half + car.carLength * 0.5f || (Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
+                            _approach = true;
+                    }
+                    else if (Fouls(car, c, tc))
+                        _blocked = true;
+                    else if (d < 30f + Half + car.carLength * 0.5f)
+                        _standing = true;
                 }
             }
             catch (Exception)
             {
-                _busy = false;
-                _moving = false;
+                _approach = _blocked = _moving = _standing = false;
             }
-            return _busy;
+        }
+
+        // Does the car's body (end to end, a little extra for couplers) cover the road where it
+        // crosses the track?
+        private bool Fouls(Car car, Vector3 center, TrainController tc)
+        {
+            Vector3 dir;
+            try
+            {
+                dir = tc.Graph.GetPosition(car.LocationF) - tc.Graph.GetPosition(car.LocationR);
+            }
+            catch (Exception)
+            {
+                return Edge.Flat(center, Pos) < 14f + Half;
+            }
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-4f)
+                return Edge.Flat(center, Pos) < 14f + Half;
+            dir.Normalize();
+            float half = car.carLength * 0.5f + 1f;
+            Vector3 a = center - dir * half, b = center + dir * half;
+            IEnumerable<Vector3> pts = Core.Count > 0 ? (IEnumerable<Vector3>)Core : new[] { Pos };
+            foreach (Vector3 p in pts)
+                if (ToSegment(p, a, b) < 3f)
+                    return true;
+            return false;
+        }
+
+        private static float ToSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = new Vector2(b.x - a.x, b.z - a.z);
+            var ap = new Vector2(p.x - a.x, p.z - a.z);
+            float t = Mathf.Clamp01(Vector2.Dot(ap, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            return (ap - ab * t).magnitude;
         }
 
         private bool Approaching(Car car, Vector3 center)
@@ -421,7 +482,10 @@ namespace Cruisin
                         f1++;
                     float from = e.S[f0], to = e.S[f1];
                     float mid = (from + to) / 2f;
-                    e.Crossings.Add(new Crossing { S = mid, Half = (to - from) / 2f + 2f, Pos = e.At(mid, out _) });
+                    var crossing = new Crossing { S = mid, Half = (to - from) / 2f + 2f, Pos = e.At(mid, out _) };
+                    for (int i = a0; i <= a1; i++)
+                        crossing.Core.Add(e.P[i]);
+                    e.Crossings.Add(crossing);
                     k = f1 + 1;
                 }
             }
