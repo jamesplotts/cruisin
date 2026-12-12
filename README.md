@@ -8,7 +8,7 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 
 
 - **Trips:** by day, about half head for the dead ends by the industries (going to work); the rest run between homes and side roads. A vehicle that reaches the dead end at the end of its trip is gone (into the works, the yard or the driveway), and a new one takes to the road somewhere out of sight, so traffic keeps moving instead of piling up. Fewer are out in the evening and late at night.
-- **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails.
+- **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails. A semi's trailer pivots on the tractor's fifth wheel and its wheels cut inside a turn, so semis swing wide through junction turns (out into the other lane on a right turn) to keep the trailer on the road.
 - **Junctions:** stop-sign rules where three or more roads meet: each vehicle stops short and waits its turn (first come, first through); vehicles following each other along the same way go through together.
 - **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it, and never stop on the rails: a vehicle only goes over when there's room beyond for all of it. If a train stops across the road, the car or truck first in line gives up after about half a minute, turns round and finds another way; the next in line follows a few seconds later. Semis wait it out.
 - **Destinations:** at most two vehicles head for the same dead end at once (three by an industry).
@@ -44,6 +44,10 @@ On its own page in **Company > Settings** (under Mods): traffic on/off, how many
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cruisin/Cruisin.csproj` (`-c Release` makes `bin/Cruisin_<version>.zip`). `tools/build_vehicles.py` makes the models (it uses Ela Meat Packing's mesh tools and copies its semi tractor and cattle trailer).
 
 ## Changelog
+
+### 0.2.6 (2026-12-12)
+- Semi trailers pivot on the tractor's fifth wheel, with their wheels trailing and cutting inside turns, instead of swinging about their middle.
+- Semis swing wide through junction turns to keep the trailer's wheels on the road.
 
 ### 0.2.5 (2026-12-12)
 - Vehicles no longer park and pile up at dead ends: one that reaches a dead end is gone, and a new one starts out of sight, so more of the traffic is on the move.

@@ -33,6 +33,8 @@ namespace Cruisin
         // Where the front axle has been, newest first, for the rear axle and trailer to follow.
         private readonly LinkedList<Vector3> _crumbs = new LinkedList<Vector3>();
         private float _sinceCrumb;
+        private Vector3 _axles;                    // trailer's axles (semis), dragged along behind the kingpin
+        private bool _axlesSet;
 
         public (Edge edge, bool forward) Current => Legs[Leg];
         public Vector3 Front { get; private set; }
@@ -119,6 +121,7 @@ namespace Cruisin
             for (float d = 0f; d <= behind; d += Crumb)
                 _crumbs.AddLast(S - d >= 0f ? LanePoint(Legs[0], S - d, out _) : Front - dir * d);
             _sinceCrumb = 0f;
+            _axlesSet = false;
         }
 
         // On from the end of one trip into the next without stopping: the breadcrumbs stay.
@@ -213,6 +216,8 @@ namespace Cruisin
         private void Move(float step)
         {
             Front = LanePoint(Current, S, out _);
+            if (Kind.Semi)
+                Front += Swing();
             _sinceCrumb += step;
             if (_sinceCrumb >= Crumb)
             {
@@ -223,6 +228,39 @@ namespace Cruisin
                     _crumbs.RemoveLast();
             }
             Pose();
+        }
+
+        // A semi swings wide through a junction turn so its trailer's wheels stay on the road: the
+        // tractor runs on out into the junction and over toward the far side before it turns,
+        // most for a right turn (where it uses the other lane), less for a left.
+        private const float SwingReach = 15f;
+
+        private Vector3 Swing()
+        {
+            Edge e = Current.edge;
+            float toEnd = e.Length - S;
+            if (toEnd < SwingReach && Leg + 1 < Legs.Count && (Current.forward ? e.B : e.A).Edges.Count >= 3)
+                return SwingAt(Current, Legs[Leg + 1], toEnd);
+            if (S < SwingReach && Leg > 0 && (Current.forward ? e.A : e.B).Edges.Count >= 3)
+                return SwingAt(Legs[Leg - 1], Current, S);
+            return Vector3.zero;
+        }
+
+        private static Vector3 SwingAt((Edge edge, bool forward) into, (Edge edge, bool forward) outOf, float from)
+        {
+            LanePoint(into, Mathf.Max(0f, into.edge.Length - 6f), out Vector3 dIn);
+            LanePoint(outOf, Mathf.Min(6f, outOf.edge.Length), out Vector3 dOut);
+            dIn.y = dOut.y = 0f;
+            if (dIn.sqrMagnitude < 1e-4f || dOut.sqrMagnitude < 1e-4f)
+                return Vector3.zero;
+            dIn.Normalize();
+            dOut.Normalize();
+            if (Vector3.Angle(dIn, dOut) < 25f)
+                return Vector3.zero;
+            bool right = Vector3.Dot(dOut, new Vector3(dIn.z, 0f, -dIn.x)) > 0f;
+            float bump = 0.5f * (1f + Mathf.Cos(Mathf.PI * Mathf.Clamp01(from / SwingReach)));
+            // dIn - dOut points out across the corner, away from where the turn goes.
+            return (dIn - dOut) * ((right ? 2.3f : 1.2f) * bump);
         }
 
         // A point this far behind the front axle along where it has driven.
@@ -253,32 +291,31 @@ namespace Cruisin
             // The model's origin sits RearAxle metres along from its rear axle.
             _body.localPosition = r - fwd * Kind.RearAxle;
             _body.localRotation = rot;
-            if (_trailer != null && Kind.Couple > 0f)
+            if (_trailer != null)
             {
-                // The pack's trailers: origin Couple metres behind the tractor's, turned along the road there.
-                // Turned along the road about its own middle, which may not be its origin.
-                float origin = Kind.RearAxle + Kind.Wheelbase + Kind.Couple;
-                float mid = origin - Kind.TrailerCenter;
-                float half = Mathf.Max(2f, Kind.TrailerLength * 0.3f);
-                Vector3 a = Ground(BehindBy(mid - half)), c = Ground(BehindBy(mid + half));
-                Vector3 tf = a - c;
-                if (tf.sqrMagnitude > 1e-4f)
+                // The kingpin rides on the tractor's fifth wheel; the trailer's axles are dragged after it,
+                // so they cut inside a turn as a real trailer's do.
+                Vector3 king = r + fwd * Kind.FifthWheel;
+                float gap = Kind.TrailerWheelbase;
+                if (!_axlesSet)
                 {
-                    tf.Normalize();
-                    _trailer.localRotation = Quaternion.LookRotation(tf, Vector3.up);
-                    _trailer.localPosition = Ground(BehindBy(mid)) - tf * Kind.TrailerCenter;
+                    _axles = Ground(BehindBy(Kind.Wheelbase - Kind.FifthWheel + gap));
+                    _axlesSet = true;
                 }
-            }
-            else if (_trailer != null)
-            {
-                Vector3 k = r + fwd * 0.2f;                                   // kingpin over the drive axle
-                Vector3 t = Ground(BehindBy(Kind.Wheelbase + 6.5f));          // trailer axles
-                Vector3 tf = k - t;
+                else
+                {
+                    Vector3 back = _axles - king;
+                    back.y = 0f;
+                    if (back.sqrMagnitude < 1e-4f)
+                        back = -fwd;
+                    _axles = Ground(king + back.normalized * gap);
+                }
+                Vector3 tf = king - _axles;
                 if (tf.sqrMagnitude > 1e-4f)
                 {
                     tf.Normalize();
                     _trailer.localRotation = Quaternion.LookRotation(tf, Vector3.up);
-                    _trailer.localPosition = k - tf * Kind.TrailerKingpin;
+                    _trailer.localPosition = king - tf * Kind.TrailerKingpin;
                 }
             }
         }

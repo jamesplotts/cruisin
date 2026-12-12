@@ -16,6 +16,9 @@ namespace Cruisin
             public ObjMesh Body;
             public ObjMesh Trailer;        // semis only
             public float TrailerKingpin;   // where the trailer's kingpin sits in its own model (Unity z)
+            // Hitch: the fifth wheel this far ahead of the tractor's rear axle, and the trailer's axles
+            // this far behind its kingpin (the trailer pivots on the fifth wheel and its wheels trail).
+            public float FifthWheel = 0.2f, TrailerWheelbase = 6.7f;
             public float Wheelbase;        // front axle to rear axle
             public float RearAxle;         // rear axle's z in the model
             public float Length;

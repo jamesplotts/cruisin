@@ -106,6 +106,10 @@ namespace Cruisin
                             float frontAxle = k.RearAxle + k.Wheelbase;
                             k.TrailerCenter = tb.center.z;
                             k.TrailerRear = tb.min.z;
+                            k.FifthWheel = 0.3f;
+                            k.TrailerKingpin = k.RearAxle + k.FifthWheel + k.Couple;          // kingpin, trailer's own z
+                            float axles = tb.min.z + Mathf.Max(1.6f, tb.size.z * 0.13f);     // rear axle pair, trailer's own z
+                            k.TrailerWheelbase = Mathf.Max(3f, k.TrailerKingpin - axles);
                             k.ReachSet = frontAxle + k.Couple - tb.min.z + 0.5f;   // back to the trailer's rear end
                             k.Length = k.Overhang + k.ReachSet;
                             semis.Add(k);
