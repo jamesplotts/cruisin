@@ -65,7 +65,8 @@ namespace Cruisin
     // Where a road crosses the railroad, with the track there.
     internal sealed class Crossing
     {
-        public float S;            // distance along the edge from A
+        public float S;            // distance along the edge from A (middle of the crossing)
+        public float Half = 6f;    // road either side of S that's close enough to the track to be fouled
         public Vector3 Pos;
         private float _checkedAt = -10f;
         private bool _busy, _moving;
@@ -94,12 +95,12 @@ namespace Cruisin
                         continue;
                     Vector3 c = car.GetCenterPosition(tc.Graph);
                     float d = Edge.Flat(c, Pos);
-                    if (d >= 90f)
+                    if (d >= 90f + Half)
                         continue;
                     bool moving = Mathf.Abs(car.velocity) > 0.2f;
                     if (moving)
                         _moving = true;
-                    if (d < 14f || (moving && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
+                    if (d < 14f + Half || (moving && Mathf.Abs(car.velocity) > 0.4f && Approaching(car, c)))
                         _busy = true;
                 }
             }
@@ -383,43 +384,45 @@ namespace Cruisin
                     list.Add(pos);
                 }
             }
+            // A crossing is where the road's middle comes within 3.5 m of a track. Its extent is the
+            // stretch within 5.5 m, where a vehicle in its lane would foul a car on the track; on a
+            // shallow crossing that's a long way, and vehicles must stop short of all of it.
+            const float At = 3.5f, Fouls = 5.5f;
             foreach (Edge e in Edges)
             {
-                float runStart = -1f, last = -1f;
-                Vector3 runPos = Vector3.zero;
+                var dist = new float[e.P.Count];
                 for (int i = 0; i < e.P.Count; i++)
                 {
-                    bool near = false;
+                    float best = float.PositiveInfinity;
                     var (cx, cz) = CellOf(e.P[i]);
-                    for (int dx = -1; dx <= 1 && !near; dx++)
-                        for (int dz = -1; dz <= 1 && !near; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dz = -1; dz <= 1; dz++)
                             if (grid.TryGetValue((cx + dx, cz + dz), out var list))
                                 foreach (Vector3 t in list)
-                                    if (Edge.Flat(t, e.P[i]) < 3.5f && Mathf.Abs(t.y - e.P[i].y) < 3f)
-                                    {
-                                        near = true;
-                                        break;
-                                    }
-                    if (near)
-                    {
-                        if (runStart < 0f)
-                        {
-                            runStart = e.S[i];
-                            runPos = e.P[i];
-                        }
-                        last = e.S[i];
-                    }
-                    else if (runStart >= 0f)
-                    {
-                        float mid = (runStart + last) / 2f;
-                        e.Crossings.Add(new Crossing { S = mid, Pos = e.At(mid, out _) });
-                        runStart = -1f;
-                    }
+                                    if (Mathf.Abs(t.y - e.P[i].y) < 3f)
+                                        best = Mathf.Min(best, Edge.Flat(t, e.P[i]));
+                    dist[i] = best;
                 }
-                if (runStart >= 0f)
+                int k = 0;
+                while (k < e.P.Count)
                 {
-                    float mid = (runStart + last) / 2f;
-                    e.Crossings.Add(new Crossing { S = mid, Pos = e.At(mid, out _) });
+                    if (dist[k] >= At)
+                    {
+                        k++;
+                        continue;
+                    }
+                    int a0 = k, a1 = k;
+                    while (a1 + 1 < e.P.Count && dist[a1 + 1] < At)
+                        a1++;
+                    int f0 = a0, f1 = a1;
+                    while (f0 > 0 && dist[f0 - 1] < Fouls)
+                        f0--;
+                    while (f1 + 1 < e.P.Count && dist[f1 + 1] < Fouls)
+                        f1++;
+                    float from = e.S[f0], to = e.S[f1];
+                    float mid = (from + to) / 2f;
+                    e.Crossings.Add(new Crossing { S = mid, Half = (to - from) / 2f + 2f, Pos = e.At(mid, out _) });
+                    k = f1 + 1;
                 }
             }
         }

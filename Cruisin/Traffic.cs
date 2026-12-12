@@ -341,12 +341,17 @@ namespace Cruisin
                 {
                     float cs = forward ? c.S : edge.Length - c.S;
                     float d = along + (cs - start);
-                    if (cs < start - 1f || d > look)
+                    if (d - c.Half > look)
                         continue;
-                    if (c.Busy() || blocked < d + 4f + v.Kind.Reach + 1f)
+                    if (cs < start - c.Half)
+                        continue;    // all of it behind us
+                    float near = d - c.Half;                 // where the fouled stretch starts
+                    if (c.Busy() || blocked < d + c.Half + v.Kind.Reach + 1f)
                     {
-                        target = Mathf.Min(target, StopWithin(d - 8f));
-                        if (d < 16f && blocked > d - 8f && c.Stalled)
+                        if (near < 0.5f)
+                            continue;                        // already on it: keep going and clear it
+                        target = Mathf.Min(target, StopWithin(near - 1.5f - v.Kind.Overhang));   // front bumper short of it
+                        if (near < 10f && blocked > near - 1.5f - v.Kind.Overhang && c.Stalled)
                             v.HeldAt = c;     // first in line, and the train isn't going anywhere
                     }
                     else
