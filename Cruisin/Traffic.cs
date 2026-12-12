@@ -240,26 +240,20 @@ namespace Cruisin
             return true;
         }
 
-        // At the end of its trip: park a while at a dead end, else carry on somewhere new.
+        // At the end of its trip: at a dead end it's gone (into the works, the yard, the driveway),
+        // leaving room for one more on the move; anywhere else it carries on somewhere new.
         private void Arrive(Vehicle v, double now)
         {
             Node at = v.Current.forward ? v.Current.edge.B : v.Current.edge.A;
-            // Park at a dead end, or now and then on a plain stretch; never in a junction.
-            if (at.DeadEnd || (at.Edges.Count == 2 && Random.value < 0.3f))
+            List<(Edge, bool)> trip = at.DeadEnd ? null : Trip(at, TimeWeather.Now.Hours, v.Current.edge);
+            if (trip != null)
             {
-                v.Parked = at;
-                float minutes = at.Work ? Random.Range(60f, 480f) : Random.Range(5f, 90f);
-                v.ParkedUntil = now + minutes * 60f;
+                v.Continue(trip);
                 return;
             }
-            List<(Edge, bool)> trip = Trip(at, TimeWeather.Now.Hours, v.Current.edge);
-            if (trip != null)
-                v.Continue(trip);
-            else
-            {
-                v.Parked = at;
-                v.ParkedUntil = now + 600;
-            }
+            Junctions.Forget(v);
+            v.Destroy();
+            _vehicles.Remove(v);
         }
 
         // Somewhere to go from a node: to work by day, home or anywhere otherwise; a short wander

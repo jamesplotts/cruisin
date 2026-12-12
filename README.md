@@ -7,15 +7,15 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 **Vehicles:** Cruisin' looks best with the **[BMR Vehicles Pack](https://www.nexusmods.com/railroader/mods/2353)** by Malidene (BMR - Malidene Modding) installed and enabled (it shows as *MM Vehicles Pack* on the Mods screen). Cruisin' then drives its models: 1940s sedans, coupe and touring car, 1950s pickup, panel truck and delivery van, stake, tank and dump trucks (conventional and cab-over), and semi tractors (conventional, tandem, sleeper, cab-over, logging) pulling box, flatbed, grain and log trailers, each in a period colour. Cruisin' only uses the pack as you have it installed; nothing from it is included here, and all credit for the models goes to Malidene. Without the pack, Cruisin' uses its own simple sedan, pickup, panel truck and semis.
 
 
-- **Trips:** by day, about half head for the dead ends by the industries (going to work) and park there for a few hours; the rest run between homes and side roads and park a while. Fewer are out in the evening and late at night.
+- **Trips:** by day, about half head for the dead ends by the industries (going to work); the rest run between homes and side roads. A vehicle that reaches the dead end at the end of its trip is gone (into the works, the yard or the driveway), and a new one takes to the road somewhere out of sight, so traffic keeps moving instead of piling up. Fewer are out in the evening and late at night.
 - **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails.
-- **Junctions:** stop-sign rules where three or more roads meet: each vehicle stops short and waits its turn (first come, first through); vehicles following each other along the same way go through together. Nobody parks in a junction, and arrivals at a dead end stop behind anyone already parked there.
+- **Junctions:** stop-sign rules where three or more roads meet: each vehicle stops short and waits its turn (first come, first through); vehicles following each other along the same way go through together.
 - **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it, and never stop on the rails: a vehicle only goes over when there's room beyond for all of it. If a train stops across the road, the car or truck first in line gives up after about half a minute, turns round and finds another way; the next in line follows a few seconds later. Semis wait it out.
-- **Parking:** at most two vehicles head for the same spot (three by an industry), parked one behind the other.
+- **Destinations:** at most two vehicles head for the same dead end at once (three by an industry).
 - **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
 - **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.
 
-The roads come from the map itself when a railroad loads, including roads added by other mods. Roads that stop either side of a bridge are joined across it, and vehicles keep to the deck. Vehicles only run within a radius of the camera and come and go out of sight.
+The roads come from the map itself when a railroad loads, including roads added by other mods. Roads that stop either side of a bridge are joined across it, and vehicles keep to the deck. Vehicles only run within a radius of the camera.
 
 **Ctrl+Shift+C** turns the traffic on and off.
 
@@ -44,6 +44,9 @@ On its own page in **Company > Settings** (under Mods): traffic on/off, how many
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cruisin/Cruisin.csproj` (`-c Release` makes `bin/Cruisin_<version>.zip`). `tools/build_vehicles.py` makes the models (it uses Ela Meat Packing's mesh tools and copies its semi tractor and cattle trailer).
 
 ## Changelog
+
+### 0.2.5 (2026-12-12)
+- Vehicles no longer park and pile up at dead ends: one that reaches a dead end is gone, and a new one starts out of sight, so more of the traffic is on the move.
 
 ### 0.2.4 (2026-12-12)
 First public release.
