@@ -20,6 +20,8 @@ namespace Cruisin
         private Transform _root;
         private readonly List<Vehicle> _vehicles = new List<Vehicle>();
         private readonly List<Light> _beams = new List<Light>();
+        private int _errors;
+        private float _lastError = -1000f;
         private IDisposable _clock;
         private bool _dark;
         private float _nextCheck, _nextSpawn, _nextBeams;
@@ -85,9 +87,17 @@ namespace Cruisin
             }
             catch (Exception e)
             {
+                // Clear the roads and start over; only give up if it keeps going wrong.
                 ModEntry.Log?.Error("Cruisin': " + e);
-                S.Enabled = false;
                 Clear();
+                if (Time.unscaledTime - _lastError > 120f)
+                    _errors = 0;
+                _lastError = Time.unscaledTime;
+                if (++_errors >= 5)
+                {
+                    S.Enabled = false;
+                    global::Console.Log("Cruisin': traffic turned off after repeated errors (see Player.log). Ctrl+Shift+C turns it back on.");
+                }
             }
         }
 
@@ -432,6 +442,8 @@ namespace Cruisin
         private void Beams(Vector3 cam)
         {
             int n = _dark ? Mathf.Max(0, S.LitVehicles) : 0;
+            // A beam rides on a vehicle's body, so it goes when that vehicle is cleared away.
+            _beams.RemoveAll(b => b == null);
             while (_beams.Count < n)
             {
                 var go = new GameObject("Cruisin Beam");
