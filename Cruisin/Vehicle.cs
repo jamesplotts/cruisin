@@ -20,6 +20,7 @@ namespace Cruisin
         public int Leg;
         public float S;                            // front axle's distance along the current leg
         public float Speed;                        // m/s
+        public float Odometer;                     // metres driven, for junction holds
         public float Cruise;
         public Node Parked;                        // standing at a node until ParkedUntil (game seconds)
         public double ParkedUntil;
@@ -167,6 +168,7 @@ namespace Cruisin
             }
             float step = Speed * dt;
             S += step;
+            Odometer += step;
             while (S > Current.edge.Length)
             {
                 if (Leg + 1 >= Legs.Count)

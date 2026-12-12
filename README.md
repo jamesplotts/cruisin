@@ -9,6 +9,7 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 
 - **Trips:** by day, about half head for the dead ends by the industries (going to work) and park there for a few hours; the rest run between homes and side roads and park a while. Fewer are out in the evening and late at night.
 - **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails.
+- **Junctions:** stop-sign rules where three or more roads meet: each vehicle stops short and waits its turn (first come, first through); vehicles following each other along the same way go through together. Nobody parks in a junction, and arrivals at a dead end stop behind anyone already parked there.
 - **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it.
 - **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
 - **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.

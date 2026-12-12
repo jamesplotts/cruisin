@@ -54,6 +54,7 @@ namespace Cruisin
 
         private void Clear()
         {
+            Junctions.Clear();
             foreach (Vehicle v in _vehicles)
                 v.Destroy();
             _vehicles.Clear();
@@ -132,6 +133,7 @@ namespace Cruisin
             for (int i = _vehicles.Count - 1; i >= 0; i--)
                 if (Edge.Flat(_vehicles[i].Front, cam) > S.Radius + 300f)
                 {
+                    Junctions.Forget(_vehicles[i]);
                     _vehicles[i].Destroy();
                     _vehicles.RemoveAt(i);
                 }
@@ -152,6 +154,7 @@ namespace Cruisin
                 Vehicle far = _vehicles.OrderByDescending(v => (v.Parked != null ? 1e6f : 0f) + Edge.Flat(v.Front, cam)).First();
                 if (Edge.Flat(far.Front, cam) > 300f)
                 {
+                    Junctions.Forget(far);
                     far.Destroy();
                     _vehicles.Remove(far);
                 }
@@ -180,8 +183,14 @@ namespace Cruisin
                 float target = TargetSpeed(v);
                 v.Speed = Mathf.Clamp(target, v.Speed - Brake * dt, v.Speed + Accel * dt);
                 v.Speed = Mathf.Max(0f, v.Speed);
-                if (!v.Advance(dt))
+                bool going = v.Advance(dt);
+                bool lastLeg = v.Leg == v.Legs.Count - 1;
+                Node tripEnd = v.Current.forward ? v.Current.edge.B : v.Current.edge.A;
+                if (!going || (lastLeg && tripEnd.Edges.Count < 3 && v.Speed < 0.1f && v.Current.edge.Length - v.S <= ParkGap(tripEnd, v) + 1.5f))
+                {
+                    v.Speed = 0f;
                     Arrive(v, now);
+                }
             }
 
             if (Time.realtimeSinceStartup >= _nextBeams)
@@ -195,7 +204,8 @@ namespace Cruisin
         private void Arrive(Vehicle v, double now)
         {
             Node at = v.Current.forward ? v.Current.edge.B : v.Current.edge.A;
-            if (at.DeadEnd || Random.value < 0.3f)
+            // Park at a dead end, or now and then on a plain stretch; never in a junction.
+            if (at.DeadEnd || (at.Edges.Count == 2 && Random.value < 0.3f))
             {
                 v.Parked = at;
                 float minutes = at.Work ? Random.Range(60f, 480f) : Random.Range(5f, 90f);
@@ -296,9 +306,15 @@ namespace Cruisin
                 Node end = forward ? edge.B : edge.A;
                 if (li + 1 < v.Legs.Count && end.Edges.Count >= 3)
                     target = Mathf.Min(target, Mathf.Sqrt(JunctionSpeed * JunctionSpeed + 2f * Brake * 0.6f * along));
-                if (li + 1 >= v.Legs.Count)
-                    target = Mathf.Min(target, StopWithin(along - 2f));
+                // The end of its trip: stop there (behind anyone parked) unless it's a junction,
+                // where it carries straight on into its next trip.
+                if (li + 1 >= v.Legs.Count && end.Edges.Count < 3)
+                    target = Mathf.Min(target, StopWithin(along - ParkGap(end, v)));
             }
+            // Stop-sign rules at junctions.
+            float stopAt = Junctions.Limit(v);
+            if (!float.IsPositiveInfinity(stopAt))
+                target = Mathf.Min(target, StopWithin(stopAt));
             // The vehicle ahead in the same lane.
             foreach (Vehicle o in _vehicles)
             {
@@ -311,6 +327,16 @@ namespace Cruisin
                 target = Mathf.Min(target, Mathf.Min(StopWithin(room), (o.Parked != null ? 0f : o.Speed) + Mathf.Max(0f, room) * 0.4f));
             }
             return Mathf.Max(0f, target);
+        }
+
+        // How far short of the end of its trip a vehicle stops: behind any already parked there.
+        private float ParkGap(Node end, Vehicle v)
+        {
+            float gap = 2f;
+            foreach (Vehicle o in _vehicles)
+                if (o != v && o.Parked == end)
+                    gap += o.Kind.Length + 2f;
+            return gap;
         }
 
         private static float StopWithin(float d) => d <= 0f ? 0f : Mathf.Sqrt(2f * Brake * 0.7f * d);
