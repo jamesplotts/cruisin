@@ -344,8 +344,10 @@ namespace Cruisin
             var near = _net.Edges.Where(e => e.P.Any(p => { float d = Edge.Flat(p, cam); return d < S.Radius && d > min; })).ToList();
             if (near.Count == 0)
                 return;
-            bool semi = Models.Semis.Count > 0 && Random.value < S.TruckShare;
-            List<Models.Kind> kinds = semi ? Models.Semis : Models.Cars;
+            float roll = Random.value;
+            bool semi = Models.Semis.Count > 0 && roll < S.TruckShare;
+            bool truck = !semi && Models.Trucks.Count > 0 && roll < S.TruckShare * 2f;
+            List<Models.Kind> kinds = semi ? Models.Semis : truck ? Models.Trucks : Models.Cars;
             Models.Kind kind = kinds[Random.Range(0, kinds.Count)];
             for (int tries = 0; tries < 8; tries++)
             {
@@ -367,7 +369,7 @@ namespace Cruisin
                     legs.AddRange(on);
                 var v = new Vehicle(kind, _root, Models.Paints[Random.Range(0, Models.Paints.Length)])
                 {
-                    Cruise = S.SpeedMph * 0.447f * Random.Range(0.85f, 1.1f) * (semi ? 0.85f : 1f),
+                    Cruise = S.SpeedMph * 0.447f * Random.Range(0.85f, 1.1f) * (semi ? 0.85f : truck ? 0.9f : 1f),
                 };
                 v.Start(legs, s);
                 v.Speed = v.Cruise * 0.8f;
@@ -393,6 +395,8 @@ namespace Cruisin
                 l.shadows = LightShadows.None;
                 _beams.Add(l);
             }
+            foreach (Vehicle v in _vehicles)
+                v.SetLamps(_dark);
             var lit = _vehicles.Where(v => v.Parked == null && v.Body != null).OrderBy(v => Edge.Flat(v.Front, cam)).Take(n).ToList();
             for (int i = 0; i < _beams.Count; i++)
             {
@@ -404,7 +408,7 @@ namespace Cruisin
                 }
                 Vehicle v = lit[i];
                 l.transform.SetParent(v.Body, false);
-                l.transform.localPosition = new Vector3(0f, 0.9f, v.Kind.Semi ? 4.5f : 2.6f);
+                l.transform.localPosition = new Vector3(0f, 0.9f, v.Kind.Prefab != null ? v.Kind.Front : v.Kind.Semi ? 4.5f : 2.6f);
                 l.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
                 l.enabled = true;
             }

@@ -38,9 +38,60 @@ namespace Cruisin
             Kind = kind;
             Root = new GameObject("Cruisin " + kind.Name) { layer = Models.Layer };
             Root.transform.SetParent(parent, false);
-            _body = Models.Make("Body", kind.Body, Root.transform, paint).transform;
-            if (kind.Semi && kind.Trailer != null)
-                _trailer = Models.Make("Trailer", kind.Trailer, Root.transform, Models.Paints[Random.Range(0, Models.Paints.Length)]).transform;
+            Color trailerPaint = Models.Paints[Random.Range(0, Models.Paints.Length)];
+            if (kind.Prefab != null)
+            {
+                _body = PropVehicles.Make("Body", kind.Prefab, Root.transform, paint).transform;
+                AddLamps(_body, kind.Width, kind.Front, kind.Rear, true);
+                if (kind.TrailerPrefab != null)
+                {
+                    _trailer = PropVehicles.Make("Trailer", kind.TrailerPrefab, Root.transform, trailerPaint).transform;
+                    Bounds tb = PropVehicles.LocalBounds(kind.TrailerPrefab);
+                    AddLamps(_trailer, tb.size.x, tb.max.z, tb.min.z, false);
+                }
+            }
+            else
+            {
+                _body = Models.Make("Body", kind.Body, Root.transform, paint).transform;
+                if (kind.Semi && kind.Trailer != null)
+                    _trailer = Models.Make("Trailer", kind.Trailer, Root.transform, trailerPaint).transform;
+            }
+        }
+
+        // Small head and tail lamps for the pack's vehicles (theirs have none), lit from dusk to dawn.
+        private readonly List<GameObject> _lamps = new List<GameObject>();
+
+        private void AddLamps(Transform on, float width, float front, float rear, bool heads)
+        {
+            float x = Mathf.Max(0.4f, width * 0.5f - 0.28f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                if (heads)
+                    _lamps.Add(Lamp(on, Models.Headlight, new Vector3(side * x, 0.95f, front - 0.02f), new Vector3(0.16f, 0.12f, 0.04f)));
+                _lamps.Add(Lamp(on, Models.Tail, new Vector3(side * (x + 0.1f), 0.8f, rear + 0.02f), new Vector3(0.12f, 0.1f, 0.04f)));
+            }
+            SetLamps(false);
+        }
+
+        private static GameObject Lamp(Transform on, Material m, Vector3 at, Vector3 size)
+        {
+            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(g.GetComponent<Collider>());
+            g.layer = Models.Layer;
+            g.transform.SetParent(on, false);
+            g.transform.localPosition = at;
+            g.transform.localScale = size;
+            var r = g.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return g;
+        }
+
+        public void SetLamps(bool on)
+        {
+            foreach (GameObject g in _lamps)
+                if (g != null && g.activeSelf != on)
+                    g.SetActive(on);
         }
 
         public void Destroy()
@@ -59,7 +110,7 @@ namespace Cruisin
             S = s;
             Front = LanePoint(Legs[0], S, out Vector3 dir);
             _crumbs.Clear();
-            float behind = Kind.Wheelbase + 9f;
+            float behind = Kind.Trail;
             for (float d = 0f; d <= behind; d += Crumb)
                 _crumbs.AddLast(S - d >= 0f ? LanePoint(Legs[0], S - d, out _) : Front - dir * d);
             _sinceCrumb = 0f;
@@ -140,7 +191,7 @@ namespace Cruisin
             {
                 _crumbs.AddFirst(Front);
                 _sinceCrumb = 0f;
-                float keep = (Kind.Wheelbase + 9f) / Crumb + 4;
+                float keep = Kind.Trail / Crumb + 4;
                 while (_crumbs.Count > keep)
                     _crumbs.RemoveLast();
             }
@@ -175,7 +226,20 @@ namespace Cruisin
             // The model's origin sits RearAxle metres along from its rear axle.
             _body.localPosition = r - fwd * Kind.RearAxle;
             _body.localRotation = rot;
-            if (_trailer != null)
+            if (_trailer != null && Kind.Couple > 0f)
+            {
+                // The pack's trailers: origin Couple metres behind the tractor's, turned along the road there.
+                float at = Kind.RearAxle + Kind.Wheelbase + Kind.Couple;
+                float half = Mathf.Max(2f, Kind.TrailerLength * 0.3f);
+                Vector3 a = Ground(BehindBy(at - half)), c = Ground(BehindBy(at + half));
+                Vector3 tf = a - c;
+                if (tf.sqrMagnitude > 1e-4f)
+                {
+                    _trailer.localRotation = Quaternion.LookRotation(tf.normalized, Vector3.up);
+                    _trailer.localPosition = Ground(BehindBy(at));
+                }
+            }
+            else if (_trailer != null)
             {
                 Vector3 k = r + fwd * 0.2f;                                   // kingpin over the drive axle
                 Vector3 t = Ground(BehindBy(Kind.Wheelbase + 6.5f));          // trailer axles

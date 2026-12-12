@@ -20,9 +20,16 @@ namespace Cruisin
             public float RearAxle;         // rear axle's z in the model
             public float Length;
             public bool Semi;
+            // From MM Vehicles Pack instead of an OBJ (see PropVehicles):
+            public GameObject Prefab, TrailerPrefab;
+            public float Couple;           // trailer origin this far behind the tractor's origin
+            public float TrailerLength, Width = 1.8f, Front = 2.5f, Rear = -2.5f;
+            // How far back along the road the vehicle reaches from its front axle (for its breadcrumbs).
+            public float Trail => Couple > 0f ? RearAxle + Wheelbase + Couple + TrailerLength * 0.5f + 4f : Wheelbase + 9f;
         }
 
         internal static readonly List<Kind> Cars = new List<Kind>();
+        internal static readonly List<Kind> Trucks = new List<Kind>();
         internal static readonly List<Kind> Semis = new List<Kind>();
         internal static Material Headlight, Tail, Template;
         internal static int Layer;
@@ -46,6 +53,15 @@ namespace Cruisin
                 return true;
             if (!FindTemplate())
                 return false;
+            PropVehicles.Start();
+            if (!PropVehicles.Done)
+                return false;
+            PropVehicles.AddKinds(Cars, Trucks, Semis);
+            if (Cars.Count > 0)
+            {
+                ModEntry.Log?.Info($"Cruisin': {Cars.Count} cars, {Trucks.Count} trucks and {Semis.Count} semis from MM Vehicles Pack.");
+                return true;
+            }
             string dir = Path.Combine(ModEntry.Dir ?? "", "Models");
             ObjMesh Load(string n)
             {
@@ -202,7 +218,9 @@ namespace Cruisin
             if (Tail != null) UnityEngine.Object.Destroy(Tail);
             Headlight = Tail = Template = null;
             Cars.Clear();
+            Trucks.Clear();
             Semis.Clear();
+            PropVehicles.Release();
         }
     }
 }

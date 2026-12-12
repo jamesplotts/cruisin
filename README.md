@@ -2,12 +2,16 @@
 
 A Railroader 0.6 mod: traffic on the roads.
 
-Sedans, pickups, panel trucks and semis (van and cattle trailers) drive the map's roads around wherever you're looking, to give the background some life:
+Cars, trucks and semis drive the map's roads around wherever you're looking, to give the background some life.
+
+**Vehicles:** with Malidene's **MM Vehicles Pack** (BMR) installed and enabled, Cruisin' drives its models: 1940s sedans, coupe and touring car, 1950s pickup, panel truck and delivery van, stake, tank and dump trucks (conventional and cab-over), and semi tractors (conventional, tandem, sleeper, cab-over, logging) pulling box, flatbed, grain and log trailers, each in a period colour. Cruisin' only uses the pack as installed; nothing from it is included here. Without the pack, it uses its own simple sedan, pickup, panel truck and semis.
+
 
 - **Trips:** by day, about half head for the dead ends by the industries (going to work) and park there for a few hours; the rest run between homes and side roads and park a while. Fewer are out in the evening and late at night.
 - **Driving:** they keep to the right, slow for curves and junctions, keep their distance from the vehicle ahead, and slow over the rails.
 - **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it.
 - **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
+- **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.
 
 The roads come from the map itself when a railroad loads, including roads added by other mods. Vehicles only run within a radius of the camera and come and go out of sight.
 
@@ -22,7 +26,7 @@ The roads come from the map itself when a railroad loads, including roads added 
 | `MaxVehicles` | `24` | vehicles around you by day |
 | `NightShare` | `0.35` | share of those still out late at night |
 | `Radius` | `1200` | how far from the camera traffic runs, metres |
-| `TruckShare` | `0.2` | share of semis |
+| `TruckShare` | `0.2` | share of semis (and again of straight trucks) |
 | `SpeedMph` | `35` | cruising speed on the open road |
 | `LitVehicles` | `8` | nearest vehicles casting real headlight beams at night |
 

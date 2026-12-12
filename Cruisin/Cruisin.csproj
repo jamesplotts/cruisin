@@ -10,6 +10,8 @@
     <GameAssembly Include="Railroader" />
     <GameAssembly Include="Core" />
     <GameAssembly Include="Map.Runtime" />
+    <GameAssembly Include="AssetPack.Common" />
+    <GameAssembly Include="UnityEngine.PhysicsModule" />
     <GameAssembly Include="UnityEngine" />
     <GameAssembly Include="UnityEngine.CoreModule" />
     <GameAssembly Include="UnityEngine.TerrainModule" />
