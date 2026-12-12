@@ -15,7 +15,7 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 - **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
 - **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.
 
-The roads come from the map itself when a railroad loads, including roads added by other mods. Vehicles only run within a radius of the camera and come and go out of sight.
+The roads come from the map itself when a railroad loads, including roads added by other mods. Roads that stop either side of a bridge are joined across it, and vehicles keep to the deck. Vehicles only run within a radius of the camera and come and go out of sight.
 
 **Ctrl+Shift+C** turns the traffic on and off.
 

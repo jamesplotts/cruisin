@@ -249,6 +249,7 @@ namespace Cruisin
                 }
             }
 
+            net.JoinGaps();
             net.FindCrossings();
             net.MarkWork();
             ModEntry.Log?.Info($"Cruisin': {roads.Count} roads, {net.Edges.Sum(e => e.Length) / 1000f:0.0} km, {net.Nodes.Count(n => n.Edges.Count >= 3)} junctions, {net.Nodes.Count(n => n.DeadEnd)} dead ends ({net.Nodes.Count(n => n.Work)} by industries), {net.Edges.Sum(e => e.Crossings.Count)} grade crossings.");
@@ -293,6 +294,66 @@ namespace Cruisin
                 }
             }
             return roads;
+        }
+
+        // Roads that stop either side of a bridge (the deck is a separate model) or a short gap: two
+        // dead ends that face each other within reach are joined by a straight stretch.
+        private void JoinGaps()
+        {
+            const float reach = 80f, maxAngle = 20f;
+            var ends = Nodes.Where(n => n.DeadEnd).ToList();
+            var used = new HashSet<Node>();
+            int joined = 0;
+            foreach (Node a in ends)
+            {
+                if (used.Contains(a))
+                    continue;
+                Vector3 outA = Outward(a);
+                Node best = null;
+                float bestD = reach;
+                foreach (Node b in ends)
+                {
+                    if (b == a || used.Contains(b) || b.Edges[0] == a.Edges[0])
+                        continue;
+                    Vector3 ab = b.Pos - a.Pos;
+                    ab.y = 0f;
+                    float d = ab.magnitude;
+                    if (d < 1f || d >= bestD || Mathf.Abs(b.Pos.y - a.Pos.y) > 6f)
+                        continue;
+                    Vector3 dir = ab / d;
+                    if (Vector3.Angle(outA, dir) > maxAngle || Vector3.Angle(Outward(b), -dir) > maxAngle)
+                        continue;
+                    best = b;
+                    bestD = d;
+                }
+                if (best == null)
+                    continue;
+                var e = new Edge { Id = Edges.Count, A = a, B = best };
+                int steps = Mathf.Max(1, Mathf.CeilToInt(bestD / Step));
+                for (int i = 0; i <= steps; i++)
+                    e.P.Add(Vector3.Lerp(a.Pos, best.Pos, i / (float)steps));
+                e.Finish();
+                Edges.Add(e);
+                a.Edges.Add(e);
+                best.Edges.Add(e);
+                used.Add(a);
+                used.Add(best);
+                joined++;
+            }
+            if (joined > 0)
+                ModEntry.Log?.Info($"Cruisin': joined {joined} road gaps (bridges).");
+        }
+
+        // The way out of a dead end, along its road.
+        private static Vector3 Outward(Node n)
+        {
+            Edge e = n.Edges[0];
+            bool atA = e.A == n;
+            Vector3 end = atA ? e.P[0] : e.P[e.P.Count - 1];
+            Vector3 back = atA ? e.At(Mathf.Min(10f, e.Length), out _) : e.At(Mathf.Max(0f, e.Length - 10f), out _);
+            Vector3 v = end - back;
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-4f ? v.normalized : Vector3.forward;
         }
 
         // Track within a few metres of a road (at about the same height) is a grade crossing.

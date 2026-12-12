@@ -275,8 +275,9 @@ namespace Cruisin
                 Vector3 o = t.GetPosition(), size = t.terrainData.size;
                 if (w.x < o.x || w.z < o.z || w.x > o.x + size.x || w.z > o.z + size.z)
                     continue;
+                // The ground, unless it's well below the road (a bridge) or far off it.
                 float h = t.SampleHeight(w) + o.y;
-                if (Mathf.Abs(h - w.y) < 4f)
+                if (h > w.y - 1f && h < w.y + 4f)
                     w.y = h;
                 return WorldTransformer.WorldToGame(w);
             }
