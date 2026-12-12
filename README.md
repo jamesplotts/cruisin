@@ -43,6 +43,16 @@ On its own page in **Company > Settings** (under Mods): traffic on/off, how many
 
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cruisin/Cruisin.csproj` (`-c Release` makes `bin/Cruisin_<version>.zip`). `tools/build_vehicles.py` makes the models (it uses Ela Meat Packing's mesh tools and copies its semi tractor and cattle trailer).
 
+## Changelog
+
+### 0.2.4 (2026-12-12)
+First public release.
+- Cars, straight trucks and semis on the map's roads around you, using the BMR Vehicles Pack's models when it's installed.
+- Trips to the industries by day and home again, fewer at night with lights on; parking at dead ends.
+- Stop-sign rules at junctions; grade crossings kept clear and waited out; a stopped train sends the first in line round another way after about half a minute.
+- Roads joined across bridges.
+- Settings page in Company > Settings.
+
 ## License
 
 MIT
