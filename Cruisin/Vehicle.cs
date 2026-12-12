@@ -22,6 +22,7 @@ namespace Cruisin
         public float Speed;                        // m/s
         public float Odometer;                     // metres driven, for junction holds
         public float Cruise;
+        public Node Destination;                   // where its trip ends
         public Node Parked;                        // standing at a node until ParkedUntil (game seconds)
         public double ParkedUntil;
         private float _turn = -1f;                 // >= 0 while swinging round to leave the way it came
@@ -109,6 +110,7 @@ namespace Cruisin
             Legs = legs;
             Leg = 0;
             S = s;
+            Destination = EndOf(legs);
             Front = LanePoint(Legs[0], S, out Vector3 dir);
             _crumbs.Clear();
             float behind = Kind.Trail;
@@ -120,6 +122,7 @@ namespace Cruisin
         // On from the end of one trip into the next without stopping: the breadcrumbs stay.
         public void Continue(List<(Edge, bool)> legs)
         {
+            Destination = EndOf(legs);
             Legs = legs;
             Leg = 0;
             S = 0f;
@@ -141,6 +144,12 @@ namespace Cruisin
         }
 
         public bool Turning => _turn >= 0f;
+
+        private static Node EndOf(List<(Edge edge, bool forward)> legs)
+        {
+            var last = legs[legs.Count - 1];
+            return last.forward ? last.edge.B : last.edge.A;
+        }
 
         // Front axle point on a leg, in the right-hand lane, easing to the middle near junctions and ends.
         public static Vector3 LanePoint((Edge edge, bool forward) leg, float s, out Vector3 dir)

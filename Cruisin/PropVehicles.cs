@@ -103,7 +103,9 @@ namespace Cruisin
                             k.Couple = Couple.TryGetValue(id, out float c) ? c : 6.5f;
                             Bounds tb = LocalBounds(t.prefab);
                             k.TrailerLength = tb.size.z;
-                            k.Length = k.Length + k.Couple;   // tractor front to trailer middle-ish, for spacing
+                            float frontAxle = k.RearAxle + k.Wheelbase;
+                            k.ReachSet = frontAxle + k.Couple + k.TrailerLength * 0.5f;   // trailer's origin is its middle
+                            k.Length = k.Overhang + k.ReachSet;
                             semis.Add(k);
                         }
                         break;
@@ -116,7 +118,7 @@ namespace Cruisin
         {
             Bounds b = LocalBounds(prefab);
             float len = Mathf.Max(3f, b.size.z);
-            return new Models.Kind
+            var k = new Models.Kind
             {
                 Name = name,
                 Prefab = prefab,
@@ -127,6 +129,10 @@ namespace Cruisin
                 Wheelbase = len * wheelbaseShare,
                 RearAxle = b.min.z + len * (1f - wheelbaseShare) * 0.45f,
             };
+            float fa = k.RearAxle + k.Wheelbase;
+            k.Overhang = Mathf.Max(0.3f, b.max.z - fa);
+            k.ReachSet = Mathf.Max(1f, fa - b.min.z);
+            return k;
         }
 
         internal static Bounds LocalBounds(GameObject prefab)

@@ -231,7 +231,7 @@ namespace Cruisin
                 ? _net.Nodes.Where(n => n.Work).ToList()
                 : _net.Nodes.Where(n => n.DeadEnd).ToList();
             Vector3 cam = Camera();
-            pool = pool.Where(n => n != from && Edge.Flat(n.Pos, cam) < S.Radius * 1.5f).ToList();
+            pool = pool.Where(n => n != from && Edge.Flat(n.Pos, cam) < S.Radius * 1.5f && Bound(n) < (n.Work ? 3 : 2)).ToList();
             for (int tries = 0; tries < 4 && pool.Count > 0; tries++)
             {
                 Node to = pool[Random.Range(0, pool.Count)];
@@ -241,6 +241,9 @@ namespace Cruisin
             }
             return Wander(from, cameBy, 6);
         }
+
+        // Vehicles parked at a node or on their way to it.
+        private int Bound(Node n) => _vehicles.Count(o => o.Parked == n || (o.Parked == null && o.Destination == n));
 
         private static List<(Edge, bool)> Wander(Node from, Edge cameBy, int count)
         {
@@ -270,6 +273,27 @@ namespace Cruisin
         {
             float target = v.Cruise;
             float look = 70f;
+            // Where it would have to stop anyway: behind the vehicle ahead, at a junction's stop line,
+            // or at the end of its trip. It doesn't go onto a crossing without room to get past it.
+            float blocked = float.PositiveInfinity;
+            foreach (Vehicle o in _vehicles)
+            {
+                if (o == v)
+                    continue;
+                float g = GapTo(v, o);
+                if (g >= 0f && o.Speed < 2f)
+                    blocked = Mathf.Min(blocked, g - o.Kind.Reach - 2f);
+            }
+            float stopAt = Junctions.Limit(v);
+            blocked = Mathf.Min(blocked, stopAt);
+            {
+                float total = 0f;
+                for (int li = v.Leg; li < v.Legs.Count; li++)
+                    total += li == v.Leg ? v.Legs[li].edge.Length - v.S : v.Legs[li].edge.Length;
+                Node last = v.Destination;
+                if (last != null && last.Edges.Count < 3)
+                    blocked = Mathf.Min(blocked, total - ParkGap(last, v));
+            }
             float along = 0f;
             Vector3 dir0;
             Vehicle.LanePoint(v.Current, v.S, out dir0);
@@ -285,7 +309,7 @@ namespace Cruisin
                     float d = along + (cs - start);
                     if (cs < start - 1f || d > look)
                         continue;
-                    if (c.Busy())
+                    if (c.Busy() || blocked < d + 4f + v.Kind.Reach + 1f)
                         target = Mathf.Min(target, StopWithin(d - 8f));
                     else
                         target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
@@ -312,7 +336,6 @@ namespace Cruisin
                     target = Mathf.Min(target, StopWithin(along - ParkGap(end, v)));
             }
             // Stop-sign rules at junctions.
-            float stopAt = Junctions.Limit(v);
             if (!float.IsPositiveInfinity(stopAt))
                 target = Mathf.Min(target, StopWithin(stopAt));
             // The vehicle ahead in the same lane.
@@ -323,7 +346,7 @@ namespace Cruisin
                 float gap = GapTo(v, o);
                 if (gap < 0f)
                     continue;
-                float room = gap - (v.Kind.Length + o.Kind.Length) * 0.5f - 4f;
+                float room = gap - o.Kind.Reach - v.Kind.Overhang - 3f;
                 target = Mathf.Min(target, Mathf.Min(StopWithin(room), (o.Parked != null ? 0f : o.Speed) + Mathf.Max(0f, room) * 0.4f));
             }
             return Mathf.Max(0f, target);
@@ -332,10 +355,10 @@ namespace Cruisin
         // How far short of the end of its trip a vehicle stops: behind any already parked there.
         private float ParkGap(Node end, Vehicle v)
         {
-            float gap = 2f;
+            float gap = 1f + v.Kind.Overhang;
             foreach (Vehicle o in _vehicles)
                 if (o != v && o.Parked == end)
-                    gap += o.Kind.Length + 2f;
+                    gap += o.Kind.Overhang + o.Kind.Reach + 2.5f;
             return gap;
         }
 

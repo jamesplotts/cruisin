@@ -24,6 +24,9 @@ namespace Cruisin
             public GameObject Prefab, TrailerPrefab;
             public float Couple;           // trailer origin this far behind the tractor's origin
             public float TrailerLength, Width = 1.8f, Front = 2.5f, Rear = -2.5f;
+            // Front axle to front bumper, and front axle back to the rear end (trailer included).
+            public float Overhang = 1f, ReachSet;
+            public float Reach => ReachSet > 0f ? ReachSet : Length - Overhang;
             // How far back along the road the vehicle reaches from its front axle (for its breadcrumbs).
             public float Trail => Couple > 0f ? RearAxle + Wheelbase + Couple + TrailerLength * 0.5f + 4f : Wheelbase + 9f;
         }
@@ -82,8 +85,8 @@ namespace Cruisin
             Add(Cars, new Kind { Name = "sedan", Body = Load("sedan"), Wheelbase = 2.95f, RearAxle = -1.45f, Length = 5.1f });
             Add(Cars, new Kind { Name = "pickup", Body = Load("pickup"), Wheelbase = 3.1f, RearAxle = -1.5f, Length = 5.0f });
             Add(Cars, new Kind { Name = "panel truck", Body = Load("panel-truck"), Wheelbase = 3.35f, RearAxle = -1.6f, Length = 5.3f });
-            Add(Semis, new Kind { Name = "van semi", Body = tractor, Trailer = Load("van-trailer"), TrailerKingpin = 0f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.5f, Semi = true });
-            Add(Semis, new Kind { Name = "cattle semi", Body = tractor, Trailer = Load("cattle-trailer"), TrailerKingpin = 3.6f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.0f, Semi = true });
+            Add(Semis, new Kind { Name = "van semi", Body = tractor, Trailer = Load("van-trailer"), TrailerKingpin = 0f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.5f, Semi = true, ReachSet = 12.5f });
+            Add(Semis, new Kind { Name = "cattle semi", Body = tractor, Trailer = Load("cattle-trailer"), TrailerKingpin = 3.6f, Wheelbase = 3.45f, RearAxle = 0f, Length = 14.0f, Semi = true, ReachSet = 12.5f });
             ModEntry.Log?.Info($"Cruisin': {Cars.Count} cars and {Semis.Count} semis loaded; material from {Template.shader.name}.");
             return Ready;
         }
