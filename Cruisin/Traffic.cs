@@ -151,17 +151,18 @@ namespace Cruisin
             // Keep the numbers up: fewer late at night.
             bool night = hour < 6f || hour >= 21f;
             int want = Mathf.RoundToInt(S.MaxVehicles * (night ? Mathf.Clamp01(S.NightShare) : hour < 7f || hour >= 19f ? 0.6f : 1f));
-            if (_vehicles.Count < want && Time.realtimeSinceStartup >= _nextSpawn)
+            int regular = _vehicles.Count(o => o.LogSite == null);
+            if (regular < want && Time.realtimeSinceStartup >= _nextSpawn)
             {
                 _nextSpawn = Time.realtimeSinceStartup + (_filled ? 1.5f : 0f);
                 Spawn(cam, !_filled);
-                if (_vehicles.Count >= want)
+                if (regular + 1 >= want)
                     _filled = true;
             }
-            else if (_vehicles.Count > want + 2 && Time.realtimeSinceStartup >= _nextSpawn)
+            else if (regular > want + 2 && Time.realtimeSinceStartup >= _nextSpawn)
             {
                 // Too many for the hour: send one home (the farthest parked one, or the farthest).
-                Vehicle far = _vehicles.OrderByDescending(v => (v.Parked != null ? 1e6f : 0f) + Edge.Flat(v.Front, cam)).First();
+                Vehicle far = _vehicles.Where(v => v.LogSite == null).OrderByDescending(v => (v.Parked != null ? 1e6f : 0f) + Edge.Flat(v.Front, cam)).First();
                 if (Edge.Flat(far.Front, cam) > 300f)
                 {
                     Junctions.Forget(far);
@@ -171,10 +172,26 @@ namespace Cruisin
                 _nextSpawn = Time.realtimeSinceStartup + 5f;
             }
 
+            Haul(cam, hour);
+
             foreach (Vehicle v in _vehicles.ToList())
             {
                 if (v.Parked != null)
                 {
+                    if (now >= v.ParkedUntil && v.LogSite != null && v.Loaded)
+                    {
+                        // Unloaded: same tractor, empty trailer, off back the way it came.
+                        var rig = Models.LogRigs.FirstOrDefault(r => r.loaded == v.Kind);
+                        if (rig.empty != null)
+                            v.SwapTrailer(rig.empty);
+                        v.Loaded = false;
+                        List<(Edge, bool)> away = Trip(v.Parked, hour);
+                        if (away != null)
+                            v.Leave(away);
+                        else
+                            Gone(v);
+                        continue;
+                    }
                     if (now >= v.ParkedUntil)
                     {
                         List<(Edge, bool)> trip = Trip(v.Parked, hour);
@@ -245,15 +262,77 @@ namespace Cruisin
         private void Arrive(Vehicle v, double now)
         {
             Node at = v.Current.forward ? v.Current.edge.B : v.Current.edge.A;
+            if (v.LogSite != null && v.Loaded && at == v.LogSite)
+            {
+                // A log truck at the landing: stands while the logs come off (20-45 game minutes).
+                v.Parked = at;
+                v.ParkedUntil = now + Random.Range(20f, 45f) * 60f;
+                return;
+            }
             List<(Edge, bool)> trip = at.DeadEnd ? null : Trip(at, TimeWeather.Now.Hours, v.Current.edge);
             if (trip != null)
             {
                 v.Continue(trip);
                 return;
             }
+            Gone(v);
+        }
+
+        private void Gone(Vehicle v)
+        {
             Junctions.Forget(v);
             v.Destroy();
             _vehicles.Remove(v);
+        }
+
+        // Log trucks: by day, one at a time to each log loading track near you, loaded, from out of
+        // sight; it unloads there and leaves empty.
+        private float _nextHaul;
+
+        private void Haul(Vector3 cam, float hour)
+        {
+            if (Time.realtimeSinceStartup < _nextHaul || Models.LogRigs.Count == 0 || S.TruckShare <= 0f)
+                return;
+            _nextHaul = Time.realtimeSinceStartup + Random.Range(20f, 50f);
+            if (hour < 6.5f || hour >= 17.5f)
+                return;
+            foreach (Node site in _net.Nodes.Where(n => n.Logs && Edge.Flat(n.Pos, cam) < S.Radius).OrderBy(_ => Random.value))
+            {
+                if (_vehicles.Any(o => o.LogSite == site && o.Loaded))
+                    continue;    // one on its way in or unloading already
+                var rig = Models.LogRigs[Random.Range(0, Models.LogRigs.Count)];
+                var near = _net.Edges.Where(e => e.Length >= rig.loaded.Length + 4f && e.P.Any(p =>
+                {
+                    float d = Edge.Flat(p, cam);
+                    return d > 220f && d < S.Radius;
+                })).ToList();
+                for (int tries = 0; tries < 10 && near.Count > 0; tries++)
+                {
+                    Edge e = near[Random.Range(0, near.Count)];
+                    bool forward = Random.value < 0.5f;
+                    float s = Random.Range(rig.loaded.Length, e.Length - 2f);
+                    Vector3 p = Vehicle.LanePoint((e, forward), s, out _);
+                    if (Edge.Flat(p, cam) < 220f || Edge.Flat(p, site.Pos) < 300f || _vehicles.Any(o => Edge.Flat(o.Front, p) < 30f))
+                        continue;
+                    Node next = forward ? e.B : e.A;
+                    List<(Edge, bool)> route = next == site ? new List<(Edge, bool)>() : _net.Route(next, site, e);
+                    if (route == null)
+                        continue;
+                    var legs = new List<(Edge, bool)> { (e, forward) };
+                    legs.AddRange(route);
+                    var v = new Vehicle(rig.loaded, _root, Models.Paints[Random.Range(0, Models.Paints.Length)])
+                    {
+                        Cruise = S.SpeedMph * 0.447f * Random.Range(0.75f, 0.9f),
+                        LogSite = site,
+                        Loaded = true,
+                    };
+                    v.Start(legs, s);
+                    v.Speed = v.Cruise * 0.7f;
+                    v.Pose();
+                    _vehicles.Add(v);
+                    return;    // one at a time
+                }
+            }
         }
 
         // Somewhere to go from a node: to work by day, home or anywhere otherwise; a short wander

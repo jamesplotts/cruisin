@@ -37,6 +37,8 @@ namespace Cruisin
         internal static readonly List<Kind> Cars = new List<Kind>();
         internal static readonly List<Kind> Trucks = new List<Kind>();
         internal static readonly List<Kind> Semis = new List<Kind>();
+        // Logging tractors with a loaded log trailer, and the same tractor with the empty one.
+        internal static readonly List<(Kind loaded, Kind empty)> LogRigs = new List<(Kind, Kind)>();
         internal static Material Headlight, Tail, Template;
         internal static int Layer;
         private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
@@ -63,6 +65,16 @@ namespace Cruisin
             if (!PropVehicles.Done)
                 return false;
             PropVehicles.AddKinds(Cars, Trucks, Semis);
+            // Log rigs only run to and from the log loading tracks, not about the roads at large.
+            LogRigs.Clear();
+            foreach (Kind k in Semis.Where(k => k.Name.EndsWith(" + log-trailer-loaded-1950s")).ToList())
+            {
+                string rigTractor = k.Name.Substring(0, k.Name.Length - " + log-trailer-loaded-1950s".Length);
+                Kind empty = Semis.FirstOrDefault(e => e.Name == rigTractor + " + log-trailer-1950s");
+                if (empty != null)
+                    LogRigs.Add((k, empty));
+            }
+            Semis.RemoveAll(k => k.Name.Contains(" + log-trailer"));
             if (Cars.Count > 0)
             {
                 ModEntry.Log?.Info($"Cruisin': {Cars.Count} cars, {Trucks.Count} trucks and {Semis.Count} semis from MM Vehicles Pack.");
@@ -226,6 +238,7 @@ namespace Cruisin
             Cars.Clear();
             Trucks.Clear();
             Semis.Clear();
+            LogRigs.Clear();
             PropVehicles.Release();
         }
     }

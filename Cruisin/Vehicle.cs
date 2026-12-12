@@ -25,6 +25,9 @@ namespace Cruisin
         public Node Destination;                   // where its trip ends
         public Node Parked;                        // standing at a node until ParkedUntil (game seconds)
         public double ParkedUntil;
+        public Node LogSite;                       // a log truck: where it brings its logs
+        public bool Loaded;                        // ... and whether it still has them
+        private Color _trailerPaint;
         public Crossing StopAt, StopDone;          // stop-and-go at a crossing with a train standing by it
         public float StopSince, StopDoneAt;
         public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
@@ -47,6 +50,7 @@ namespace Cruisin
             Root = new GameObject("Cruisin " + kind.Name) { layer = Models.Layer };
             Root.transform.SetParent(parent, false);
             Color trailerPaint = Models.Paints[Random.Range(0, Models.Paints.Length)];
+            _trailerPaint = trailerPaint;
             if (kind.Prefab != null)
             {
                 _body = PropVehicles.Make("Body", kind.Prefab, Root.transform, paint).transform;
@@ -93,6 +97,23 @@ namespace Cruisin
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return g;
+        }
+
+        // Same tractor, another trailer (a log truck leaving its logs behind).
+        public void SwapTrailer(Models.Kind kind)
+        {
+            if (kind?.TrailerPrefab == null || _trailer == null)
+                return;
+            Object.Destroy(_trailer.gameObject);
+            _lamps.RemoveAll(g => g == null || g.transform.IsChildOf(_trailer));
+            Kind = kind;
+            _trailer = PropVehicles.Make("Trailer", kind.TrailerPrefab, Root.transform, _trailerPaint).transform;
+            Bounds tb = PropVehicles.LocalBounds(kind.TrailerPrefab);
+            bool lit = _lamps.Count > 0 && _lamps[0] != null && _lamps[0].activeSelf;
+            AddLamps(_trailer, tb.size.x, tb.max.z, tb.min.z, false);
+            SetLamps(lit);
+            _axlesSet = false;
+            Pose();
         }
 
         public void SetLamps(bool on)

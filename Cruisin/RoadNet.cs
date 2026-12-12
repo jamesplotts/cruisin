@@ -59,6 +59,7 @@ namespace Cruisin
         public Vector3 Pos;
         public List<Edge> Edges = new List<Edge>();
         public bool Work;          // a dead end by an industry
+        public bool Logs;          // a dead end by a log loading track (log trucks bring logs here)
         public bool DeadEnd => Edges.Count == 1;
     }
 
@@ -503,6 +504,26 @@ namespace Cruisin
                 foreach (Node n in Nodes)
                     if (n.DeadEnd && spots.Any(s => Edge.Flat(s, n.Pos) < 250f))
                         n.Work = true;
+                // Log loading tracks: the nearest dead end to each (within 350 m) is where log trucks unload.
+                var ends = Nodes.Where(n => n.DeadEnd).ToList();
+                foreach (Industry ind in ops.AllIndustries)
+                {
+                    if (ind == null)
+                        continue;
+                    foreach (IndustryComponent c in ind.Components)
+                    {
+                        if (!(c is IndustryLoader loader) || loader.loadId != "rr/logs")
+                            continue;
+                        Vector3 at = c.CenterPoint;
+                        Node best = ends.OrderBy(n => Edge.Flat(n.Pos, at)).FirstOrDefault();
+                        if (best != null && Edge.Flat(best.Pos, at) < 350f)
+                        {
+                            best.Logs = true;
+                            best.Work = true;
+                        }
+                    }
+                }
+                ModEntry.Log?.Info($"Cruisin': {Nodes.Count(n => n.Logs)} road ends by log loading tracks.");
             }
             catch (Exception e)
             {

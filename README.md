@@ -14,6 +14,7 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 - **Junctions:** stop-sign rules where three or more roads meet: each vehicle stops short and waits its turn (first come, first through); vehicles following each other along the same way go through together.
 - **Grade crossings:** they stop short of a crossing while a train is on it or coming up to it, and never stop on the rails (on a shallow crossing they stop short of the whole stretch where the road runs close to the track): a vehicle only goes over when there's room beyond for all of it. A train standing near a crossing but clear of the road doesn't hold anyone up: each vehicle stops at the crossing, looks, and goes over. If a car is standing across the road itself, the car or truck first in line gives up after about half a minute, turns round and finds another way; the next in line follows a few seconds later. Semis wait it out.
 - **Destinations:** at most two vehicles head for the same dead end at once (three by an industry).
+- **Log trucks:** with the BMR Vehicles Pack, logging tractors haul loaded log trailers by day to the road ends by log loading tracks near you (Walker Logging and Connelly Creek on the base map, and any a mod adds), stand there while the logs come off, and leave with the empty trailer. One at a time to each landing.
 - **Lights:** from dusk to dawn their headlights and tail lights are lit, and the nearest few cast real headlight beams.
 - **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.
 
@@ -48,6 +49,9 @@ On its own page in **Company > Settings** (under Mods): traffic on/off, how many
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cruisin/Cruisin.csproj` (`-c Release` makes `bin/Cruisin_<version>.zip`). `tools/build_vehicles.py` makes the models (it uses Ela Meat Packing's mesh tools and copies its semi tractor and cattle trailer).
 
 ## Changelog
+
+### 0.2.9 (2026-12-12)
+- Log trucks: by day, logging tractors bring loaded log trailers to the road ends by log loading tracks near you, unload, and leave empty. Log rigs no longer wander the roads at large.
 
 ### 0.2.8 (2026-12-12)
 - Crossings tell a train standing across the road from one standing nearby: only a car actually over the road makes vehicles wait (and, after half a minute, turn round). A train stopped near the crossing but clear of it means stop, then go over.
