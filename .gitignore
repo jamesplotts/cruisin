@@ -5,3 +5,4 @@ Paths.user
 .vs/
 .vscode/
 Screenshot_*.png
+__pycache__/
