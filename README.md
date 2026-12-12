@@ -4,6 +4,8 @@ A Railroader 0.6 mod: traffic on the roads.
 
 Cars, trucks and semis drive the map's roads around wherever you're looking, to give the background some life.
 
+![Cars and trucks on the road beside a passenger train](docs/traffic.jpg)
+
 **Vehicles:** Cruisin' looks best with the **[BMR Vehicles Pack](https://www.nexusmods.com/railroader/mods/2353)** by Malidene (BMR - Malidene Modding) installed and enabled (it shows as *MM Vehicles Pack* on the Mods screen). Cruisin' then drives its models: 1940s sedans, coupe and touring car, 1950s pickup, panel truck and delivery van, stake, tank and dump trucks (conventional and cab-over), and semi tractors (conventional, tandem, sleeper, cab-over, logging) pulling box, flatbed, grain and log trailers, each in a period colour. Cruisin' only uses the pack as you have it installed; nothing from it is included here, and all credit for the models goes to Malidene. Without the pack, Cruisin' uses its own simple sedan, pickup, panel truck and semis.
 
 
@@ -18,6 +20,8 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 The roads come from the map itself when a railroad loads, including roads added by other mods. Roads that stop either side of a bridge are joined across it, and vehicles keep to the deck. Vehicles only run within a radius of the camera.
 
 **Ctrl+Shift+C** turns the traffic on and off.
+
+![A tank truck keeping pace with the train](docs/tanker.jpg)
 
 ## Settings
 
