@@ -209,6 +209,8 @@ namespace Cruisin
                 }
                 v.HeldAt = null;
                 float target = TargetSpeed(v);
+                // Brake lights: slowing down, or standing in traffic.
+                v.SetBraking(v.Speed > 0.5f ? target < v.Speed - 0.4f : target < 0.5f);
                 if (v.HeldAt != null && v.Speed < 0.3f && !v.Kind.Semi)
                 {
                     v.HeldFor += dt;
@@ -572,41 +574,59 @@ namespace Cruisin
             }
         }
 
-        // At night, real headlight beams on the nearest few vehicles that are moving.
+        // At night, real headlight beams on the nearest few vehicles that are moving: a spotlight at
+        // each headlight, aimed a touch down the road.
         private void Beams(Vector3 cam)
         {
             int n = _dark ? Mathf.Max(0, S.LitVehicles) : 0;
             // A beam rides on a vehicle's body, so it goes when that vehicle is cleared away.
             _beams.RemoveAll(b => b == null);
-            while (_beams.Count < n)
+            while (_beams.Count < n * 2)
             {
                 var go = new GameObject("Cruisin Beam");
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Spot;
-                l.color = new Color(1f, 0.9f, 0.7f);
-                l.range = 30f;
-                l.spotAngle = 70f;
-                l.intensity = 2.5f;
+                l.color = new Color(1f, 0.93f, 0.78f);
+                l.range = 48f;
+                l.spotAngle = 62f;
+                l.innerSpotAngle = 30f;
+                l.intensity = 7f;
                 l.shadows = LightShadows.None;
                 _beams.Add(l);
             }
             foreach (Vehicle v in _vehicles)
-                v.SetLamps(_dark);
-            var lit = _vehicles.Where(v => v.Parked == null && v.Body != null).OrderBy(v => Edge.Flat(v.Front, cam)).Take(n).ToList();
-            for (int i = 0; i < _beams.Count; i++)
             {
-                Light l = _beams[i];
-                if (i >= lit.Count || i >= n)
-                {
-                    l.enabled = false;
-                    continue;
-                }
-                Vehicle v = lit[i];
-                l.transform.SetParent(v.Body, false);
-                l.transform.localPosition = new Vector3(0f, 0.9f, v.Kind.Prefab != null ? v.Kind.Front : v.Kind.Semi ? 4.5f : 2.6f);
-                l.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
-                l.enabled = true;
+                v.SetLamps(_dark);
+                if (v.Parked != null)
+                    v.SetBraking(false);
             }
+            var lit = _vehicles.Where(v => v.Parked == null && v.Body != null).OrderBy(v => Edge.Flat(v.Front, cam)).Take(n).ToList();
+            int k = 0;
+            foreach (Vehicle v in lit)
+            {
+                if (v.HeadLocal.Count >= 2)
+                {
+                    Aim(_beams[k++], v, v.HeadLocal[0]);
+                    Aim(_beams[k++], v, v.HeadLocal[1]);
+                }
+                else
+                {
+                    float z = v.Kind.Prefab != null ? v.Kind.Front : v.Kind.Semi ? 4.5f : 2.6f;
+                    Aim(_beams[k++], v, new Vector3(-0.6f, 0.9f, z));
+                    Aim(_beams[k++], v, new Vector3(0.6f, 0.9f, z));
+                }
+            }
+            for (; k < _beams.Count; k++)
+                if (_beams[k].enabled)
+                    _beams[k].enabled = false;
+        }
+
+        private static void Aim(Light l, Vehicle v, Vector3 at)
+        {
+            l.transform.SetParent(v.Body, false);
+            l.transform.localPosition = at;
+            l.transform.localRotation = Quaternion.Euler(6f, 0f, 0f);
+            l.enabled = true;
         }
     }
 }

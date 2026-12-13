@@ -54,12 +54,12 @@ namespace Cruisin
             if (kind.Prefab != null)
             {
                 _body = PropVehicles.Make("Body", kind.Prefab, Root.transform, paint).transform;
-                AddLamps(_body, kind.Width, kind.Front, kind.Rear, true);
+                AddLamps(_body, kind.PropId, kind.Width, kind.Front, kind.Rear, true);
                 if (kind.TrailerPrefab != null)
                 {
                     _trailer = PropVehicles.Make("Trailer", kind.TrailerPrefab, Root.transform, trailerPaint).transform;
                     Bounds tb = PropVehicles.LocalBounds(kind.TrailerPrefab);
-                    AddLamps(_trailer, tb.size.x, tb.max.z, tb.min.z, false);
+                    AddLamps(_trailer, kind.TrailerPropId, tb.size.x, tb.max.z, tb.min.z, false);
                 }
             }
             else
@@ -70,25 +70,67 @@ namespace Cruisin
             }
         }
 
-        // Small head and tail lamps for the pack's vehicles (theirs have none), lit from dusk to dawn.
-        private readonly List<GameObject> _lamps = new List<GameObject>();
+        // Lamps: glowing lenses over the model's own headlights, tail lights and marker lights (from
+        // LampData, measured off the pack's lamp meshes), or simple ones where a model isn't listed.
+        // Headlights and markers glow from dusk to dawn; tail lights glow at night and much brighter
+        // whenever the vehicle brakes or stands in traffic, day or night.
+        private readonly List<GameObject> _heads = new List<GameObject>();
+        private readonly List<GameObject> _markers = new List<GameObject>();
+        private readonly List<MeshRenderer> _tails = new List<MeshRenderer>();
+        public readonly List<Vector3> HeadLocal = new List<Vector3>();   // headlight centres on the body
+        private bool _night, _braking;
 
-        private void AddLamps(Transform on, float width, float front, float rear, bool heads)
+        private void AddLamps(Transform on, string propId, float width, float front, float rear, bool heads)
         {
-            float x = Mathf.Max(0.4f, width * 0.5f - 0.28f);
-            foreach (float side in new[] { -1f, 1f })
+            if (propId != null && LampData.ByModel.TryGetValue(propId, out Lamp[] lamps))
             {
-                if (heads)
-                    _lamps.Add(Lamp(on, Models.Headlight, new Vector3(side * x, 0.95f, front - 0.02f), new Vector3(0.16f, 0.12f, 0.04f)));
-                _lamps.Add(Lamp(on, Models.Tail, new Vector3(side * (x + 0.1f), 0.8f, rear + 0.02f), new Vector3(0.12f, 0.1f, 0.04f)));
+                foreach (Lamp l in lamps)
+                {
+                    var at = new Vector3(l.X, l.Y, l.Z);
+                    var size = new Vector3(l.SX, l.SY, l.SZ);
+                    switch (l.Kind)
+                    {
+                        case 0:
+                            if (!heads)
+                                break;
+                            _heads.Add(Lamp(on, Models.Headlight, at, size));
+                            HeadLocal.Add(at + new Vector3(0f, 0f, 0.12f));
+                            break;
+                        case 1:
+                            _tails.Add(Lamp(on, Models.Tail, at, size).GetComponent<MeshRenderer>());
+                            break;
+                        case 2:
+                            _markers.Add(Lamp(on, Models.Tail, at, size, false));
+                            break;
+                        default:
+                            _markers.Add(Lamp(on, Models.Amber, at, size, false));
+                            break;
+                    }
+                }
             }
-            SetLamps(false);
+            else
+            {
+                float x = Mathf.Max(0.4f, width * 0.5f - 0.28f);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    if (heads)
+                    {
+                        var at = new Vector3(side * x, 0.95f, front - 0.02f);
+                        _heads.Add(Lamp(on, Models.Headlight, at, new Vector3(0.18f, 0.16f, 0.05f)));
+                        HeadLocal.Add(at + new Vector3(0f, 0f, 0.12f));
+                    }
+                    _tails.Add(Lamp(on, Models.Tail, new Vector3(side * (x + 0.1f), 0.8f, rear + 0.02f), new Vector3(0.12f, 0.1f, 0.04f)).GetComponent<MeshRenderer>());
+                }
+            }
+            Apply();
         }
 
-        private static GameObject Lamp(Transform on, Material m, Vector3 at, Vector3 size)
+        // Round lenses for head and tail lights; small markers are plain boxes (a trailer has dozens).
+        private static GameObject Lamp(Transform on, Material m, Vector3 at, Vector3 size, bool round = true)
         {
-            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject g = GameObject.CreatePrimitive(round ? PrimitiveType.Sphere : PrimitiveType.Cube);
             Object.Destroy(g.GetComponent<Collider>());
+            g.name = "Lamp";
             g.layer = Models.Layer;
             g.transform.SetParent(on, false);
             g.transform.localPosition = at;
@@ -96,6 +138,7 @@ namespace Cruisin
             var r = g.GetComponent<MeshRenderer>();
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
             return g;
         }
 
@@ -104,23 +147,53 @@ namespace Cruisin
         {
             if (kind?.TrailerPrefab == null || _trailer == null)
                 return;
-            Object.Destroy(_trailer.gameObject);
-            _lamps.RemoveAll(g => g == null || g.transform.IsChildOf(_trailer));
+            Transform old = _trailer;
+            _markers.RemoveAll(g => g == null || g.transform.IsChildOf(old));
+            _tails.RemoveAll(r => r == null || r.transform.IsChildOf(old));
+            Object.Destroy(old.gameObject);
             Kind = kind;
             _trailer = PropVehicles.Make("Trailer", kind.TrailerPrefab, Root.transform, _trailerPaint).transform;
             Bounds tb = PropVehicles.LocalBounds(kind.TrailerPrefab);
-            bool lit = _lamps.Count > 0 && _lamps[0] != null && _lamps[0].activeSelf;
-            AddLamps(_trailer, tb.size.x, tb.max.z, tb.min.z, false);
-            SetLamps(lit);
+            AddLamps(_trailer, kind.TrailerPropId, tb.size.x, tb.max.z, tb.min.z, false);
             _axlesSet = false;
             Pose();
         }
 
         public void SetLamps(bool on)
         {
-            foreach (GameObject g in _lamps)
-                if (g != null && g.activeSelf != on)
-                    g.SetActive(on);
+            if (on == _night)
+                return;
+            _night = on;
+            Apply();
+        }
+
+        public void SetBraking(bool on)
+        {
+            if (on == _braking)
+                return;
+            _braking = on;
+            Apply();
+        }
+
+        private void Apply()
+        {
+            foreach (GameObject g in _heads)
+                if (g != null && g.activeSelf != _night)
+                    g.SetActive(_night);
+            foreach (GameObject g in _markers)
+                if (g != null && g.activeSelf != _night)
+                    g.SetActive(_night);
+            bool tail = _night || _braking;
+            Material m = _braking ? Models.Brake : Models.Tail;
+            foreach (MeshRenderer r in _tails)
+            {
+                if (r == null)
+                    continue;
+                if (r.gameObject.activeSelf != tail)
+                    r.gameObject.SetActive(tail);
+                if (r.sharedMaterial != m)
+                    r.sharedMaterial = m;
+            }
         }
 
         public void Destroy()

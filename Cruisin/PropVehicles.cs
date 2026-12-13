@@ -86,10 +86,14 @@ namespace Cruisin
                 switch (role)
                 {
                     case "car":
-                        cars.Add(Measure(id, prefab, 0.58f));
+                        Models.Kind car = Measure(id, prefab, 0.58f);
+                        car.PropId = id;
+                        cars.Add(car);
                         break;
                     case "truck":
-                        trucks.Add(Measure(id, prefab, 0.58f));
+                        Models.Kind truck = Measure(id, prefab, 0.58f);
+                        truck.PropId = id;
+                        trucks.Add(truck);
                         break;
                     case "tractor":
                     case "logtractor":
@@ -99,6 +103,8 @@ namespace Cruisin
                                 continue;
                             Models.Kind k = Measure(id + " + " + t.id, prefab, 0.62f);
                             k.Semi = true;
+                            k.PropId = id;
+                            k.TrailerPropId = t.id;
                             k.TrailerPrefab = t.prefab;
                             k.Couple = Couple.TryGetValue(id, out float c) ? c : 6.5f;
                             Bounds tb = LocalBounds(t.prefab);

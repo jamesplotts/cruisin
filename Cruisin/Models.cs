@@ -13,6 +13,7 @@ namespace Cruisin
         internal sealed class Kind
         {
             public string Name;
+            public string PropId, TrailerPropId;   // MM Vehicles Pack model names (for LampData)
             public ObjMesh Body;
             public ObjMesh Trailer;        // semis only
             public float TrailerKingpin;   // where the trailer's kingpin sits in its own model (Unity z)
@@ -39,7 +40,7 @@ namespace Cruisin
         internal static readonly List<Kind> Semis = new List<Kind>();
         // Logging tractors with a loaded log trailer, and the same tractor with the empty one.
         internal static readonly List<(Kind loaded, Kind empty)> LogRigs = new List<(Kind, Kind)>();
-        internal static Material Headlight, Tail, Template;
+        internal static Material Headlight, Tail, Brake, Amber, Template;
         internal static int Layer;
         private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
 
@@ -134,6 +135,10 @@ namespace Cruisin
                 return false;
             Headlight = Emissive("lamp_headlight", new Color(0.96f, 0.94f, 0.80f));
             Tail = Emissive("lamp_red", new Color(0.82f, 0.08f, 0.06f));
+            Brake = Emissive("lamp_brake", new Color(0.95f, 0.1f, 0.07f));
+            if (Brake.HasProperty("_EmissionColor"))
+                Brake.SetColor("_EmissionColor", new Color(9f, 0.35f, 0.18f));   // brake lights: on, bright, day or night
+            Amber = Emissive("lamp_amber_glow", new Color(1f, 0.62f, 0.08f));
             return true;
         }
 
@@ -200,9 +205,11 @@ namespace Cruisin
         internal static void SetLamps(bool on)
         {
             if (Headlight != null && Headlight.HasProperty("_EmissionColor"))
-                Headlight.SetColor("_EmissionColor", on ? new Color(4.5f, 4.0f, 2.8f) : Color.black);
+                Headlight.SetColor("_EmissionColor", on ? new Color(9f, 8.4f, 6.4f) : Color.black);
             if (Tail != null && Tail.HasProperty("_EmissionColor"))
-                Tail.SetColor("_EmissionColor", on ? new Color(1.6f, 0.08f, 0.04f) : Color.black);
+                Tail.SetColor("_EmissionColor", on ? new Color(3.2f, 0.14f, 0.07f) : Color.black);
+            if (Amber != null && Amber.HasProperty("_EmissionColor"))
+                Amber.SetColor("_EmissionColor", on ? new Color(6f, 2.9f, 0.35f) : Color.black);
         }
 
         // A renderer for a mesh, its paint tinted.
@@ -234,7 +241,9 @@ namespace Cruisin
             Mats.Clear();
             if (Headlight != null) UnityEngine.Object.Destroy(Headlight);
             if (Tail != null) UnityEngine.Object.Destroy(Tail);
-            Headlight = Tail = Template = null;
+            if (Brake != null) UnityEngine.Object.Destroy(Brake);
+            if (Amber != null) UnityEngine.Object.Destroy(Amber);
+            Headlight = Tail = Brake = Amber = Template = null;
             Cars.Clear();
             Trucks.Clear();
             Semis.Clear();
