@@ -50,6 +50,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.3.1 (2026-12-12)
+
+- The settings page now ends with a pointer to RailroaderMods.com for other mods.
+
 ### 0.3.0 (2026-12-12)
 - Lights placed on each vehicle's own lamps (measured from the BMR Vehicles Pack's lamp meshes): headlights, tail lights, amber clearance and side markers on trailers and trucks, the five amber ID lights on tractor cabs, red rear markers on trailers.
 - Two real headlight beams per lit vehicle, brighter, aimed down the road.

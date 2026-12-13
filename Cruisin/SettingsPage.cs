@@ -141,6 +141,8 @@ namespace Cruisin
                     v => S.LitVehicles = Mathf.RoundToInt(v), 0f, 16f, true, _ => Settings.Save()))
                     .Tooltip("Headlight beams", "At night, how many of the nearest vehicles cast real light on the road. More looks better and costs more.");
             });
+
+            b.AddLabel("<size=90%>Find other great mods at RailroaderMods.com</size>");
         }
 
         private static void Set(Action change)
