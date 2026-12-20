@@ -1,5 +1,7 @@
 # Cruisin'
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 A Railroader 0.6 mod: traffic on the roads.
 
 Cars, trucks and semis drive the map's roads around wherever you're looking, to give the background some life.
@@ -85,4 +87,4 @@ First public release.
 
 ## License
 
-MIT
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)
