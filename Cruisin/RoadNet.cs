@@ -291,12 +291,31 @@ namespace Cruisin
                     nodeOf[(r, b)] = node;
                     members[node].Add(roads[r][b]);
                 }
+            // Where a road end meets another road part way along (a T), the junction is on that road, so
+            // the road going straight on doesn't jog over toward the end that joined it. Where only road
+            // ends meet, it's in the middle of them (with three or more, at the one nearest the rest).
+            var interior = new Dictionary<Node, List<Vector3>>();
+            for (int r = 0; r < roads.Count; r++)
+                foreach (int b in breaks[r])
+                    if (b != 0 && b != roads[r].Count - 1)
+                    {
+                        Node node = nodeOf[(r, b)];
+                        if (!interior.TryGetValue(node, out var list))
+                            interior[node] = list = new List<Vector3>();
+                        list.Add(roads[r][b]);
+                    }
             foreach (Node node in net.Nodes)
             {
+                List<Vector3> pts = interior.TryGetValue(node, out var on) ? on : members[node];
+                if (pts == members[node] && pts.Count >= 3)
+                {
+                    node.Pos = pts.OrderBy(p => pts.Sum(q => Edge.Flat(p, q))).First();
+                    continue;
+                }
                 Vector3 sum = Vector3.zero;
-                foreach (Vector3 v in members[node])
+                foreach (Vector3 v in pts)
                     sum += v;
-                node.Pos = sum / members[node].Count;
+                node.Pos = sum / pts.Count;
             }
 
             // Edges between consecutive break points, ending exactly at their nodes.

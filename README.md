@@ -52,6 +52,11 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.3.2 (2026-12-22)
+
+- Vehicles keep to their lane straight across bridges and straight past junctions instead of zigzagging to the middle of the road at every join (e.g. the Whittier wye bridge and the T by Whittier station). They still ease to the middle at dead ends and where they turn.
+- A side road meeting a road part way along no longer pulls the junction (and the road going straight on) over toward it.
+
 ### 0.3.1 (2026-12-12)
 
 - The settings page now ends with a pointer to RailroaderMods.com for other mods.

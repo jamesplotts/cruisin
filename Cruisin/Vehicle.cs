@@ -211,11 +211,12 @@ namespace Cruisin
             Leg = 0;
             S = s;
             Destination = EndOf(legs);
-            Front = LanePoint(Legs[0], S, out Vector3 dir);
+            Front = LaneHere(S);
+            LanePoint(Legs[0], S, out Vector3 dir);
             _crumbs.Clear();
             float behind = Kind.Trail;
             for (float d = 0f; d <= behind; d += Crumb)
-                _crumbs.AddLast(S - d >= 0f ? LanePoint(Legs[0], S - d, out _) : Front - dir * d);
+                _crumbs.AddLast(S - d >= 0f ? LaneHere(S - d) : Front - dir * d);
             _sinceCrumb = 0f;
             _axlesSet = false;
         }
@@ -266,18 +267,83 @@ namespace Cruisin
             return last.forward ? last.edge.B : last.edge.A;
         }
 
-        // Front axle point on a leg, in the right-hand lane, easing to the middle near junctions and ends.
-        public static Vector3 LanePoint((Edge edge, bool forward) leg, float s, out Vector3 dir)
+        // Front axle point on a leg, in the right-hand lane. The lane follows the road's heading
+        // smoothed over a few metres, carried on into the legs before and after when they're known, so
+        // it runs straight on through joins (bridges) and junctions it goes straight over. It eases to
+        // the middle only at a dead end, or at a junction where the route turns (or isn't known).
+        public static Vector3 LanePoint((Edge edge, bool forward) leg, float s, out Vector3 dir,
+            (Edge edge, bool forward)? prev = null, (Edge edge, bool forward)? next = null)
         {
             Edge e = leg.edge;
-            float d = leg.forward ? s : e.Length - s;
-            Vector3 p = e.At(d, out dir);
-            if (!leg.forward)
-                dir = -dir;
-            float ease = Mathf.Clamp01(Mathf.Min(s, e.Length - s) / 8f);
+            Vector3 p = Center(leg, s);
+            const float look = 4f;
+            dir = Along(leg, s + look, prev, next) - Along(leg, s - look, prev, next);
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-6f)
+            {
+                e.At(leg.forward ? s : e.Length - s, out dir);
+                if (!leg.forward)
+                    dir = -dir;
+            }
+            else
+                dir.Normalize();
+            float ease = 1f;
+            Node start = leg.forward ? e.A : e.B, end = leg.forward ? e.B : e.A;
+            if (s < 8f && Eases(start, prev, leg, true))
+                ease = Mathf.Min(ease, Mathf.Clamp01(s / 8f));
+            if (e.Length - s < 8f && Eases(end, next, leg, false))
+                ease = Mathf.Min(ease, Mathf.Clamp01((e.Length - s) / 8f));
             var right = new Vector3(dir.z, 0f, -dir.x);
             return p + right * (Lane * ease);
         }
+
+        // The road's middle this far along a leg.
+        private static Vector3 Center((Edge edge, bool forward) leg, float s)
+        {
+            Edge e = leg.edge;
+            return e.At(leg.forward ? s : e.Length - s, out _);
+        }
+
+        // The road's middle this far along a leg, running on into the leg before or after.
+        private static Vector3 Along((Edge edge, bool forward) leg, float s,
+            (Edge edge, bool forward)? prev, (Edge edge, bool forward)? next)
+        {
+            if (s > leg.edge.Length && next.HasValue)
+                return Center(next.Value, Mathf.Min(s - leg.edge.Length, next.Value.edge.Length));
+            if (s < 0f && prev.HasValue)
+                return Center(prev.Value, Mathf.Max(0f, prev.Value.edge.Length + s));
+            return Center(leg, Mathf.Clamp(s, 0f, leg.edge.Length));
+        }
+
+        // Ease to the road's middle at this end of a leg? At a dead end, and at a junction unless the
+        // route is known to go straight over it. Not where two roads simply join (a bridge, a bend).
+        private static bool Eases(Node n, (Edge edge, bool forward)? other, (Edge edge, bool forward) leg, bool atStart)
+        {
+            if (n.Edges.Count <= 1)
+                return true;
+            if (n.Edges.Count == 2)
+                return false;
+            if (!other.HasValue)
+                return true;
+            return atStart ? Turns(other.Value, leg) : Turns(leg, other.Value);
+        }
+
+        // Does the route turn (rather than carry straight on) going from one leg into the next?
+        internal static bool Turns((Edge edge, bool forward) into, (Edge edge, bool forward) outOf)
+        {
+            Vector3 a = Center(into, into.edge.Length) - Center(into, Mathf.Max(0f, into.edge.Length - 6f));
+            Vector3 b = Center(outOf, Mathf.Min(6f, outOf.edge.Length)) - Center(outOf, 0f);
+            a.y = b.y = 0f;
+            if (a.sqrMagnitude < 1e-4f || b.sqrMagnitude < 1e-4f)
+                return true;
+            return Vector3.Angle(a, b) >= 25f;
+        }
+
+        // Front axle point at s along the current leg, with its neighbours known.
+        private Vector3 LaneHere(float s) =>
+            LanePoint(Current, s, out _,
+                Leg > 0 ? Legs[Leg - 1] : ((Edge, bool)?)null,
+                Leg + 1 < Legs.Count ? Legs[Leg + 1] : ((Edge, bool)?)null);
 
         // Moves on by the speed; returns false when it has reached the end of its trip.
         public bool Advance(float dt)
@@ -311,7 +377,7 @@ namespace Cruisin
 
         private void Move(float step)
         {
-            Front = LanePoint(Current, S, out _);
+            Front = LaneHere(S);
             if (Kind.Semi)
                 Front += Swing();
             _sinceCrumb += step;
