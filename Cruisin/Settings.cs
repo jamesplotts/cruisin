@@ -15,6 +15,9 @@ namespace Cruisin
         public float TruckShare = 0.2f;       // share of semis
         public float SpeedMph = 35f;          // cruising speed on the open road
         public int LitVehicles = 8;           // nearest vehicles that cast real headlight beams at night
+        public bool Sound = true;             // engine and tyre sounds
+        public float Volume = 1f;             // 0..2; 1 = normal (also follows the game's Main and Environment volume)
+        public int HeardVehicles = 8;         // nearest vehicles you can hear
 
         internal static Settings Current = new Settings();
         private static string _path;

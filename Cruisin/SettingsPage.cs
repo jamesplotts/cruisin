@@ -142,6 +142,18 @@ namespace Cruisin
                     .Tooltip("Headlight beams", "At night, how many of the nearest vehicles cast real light on the road. More looks better and costs more.");
             });
 
+            b.AddSection("Sound", s =>
+            {
+                s.AddField("Vehicle sounds", s.AddToggle(() => S.Sound, v => Set(() => S.Sound = v)))
+                    .Tooltip("Vehicle sounds", "Engines and tyres of the vehicles near you, and the air brakes of semis as they stop.");
+                s.AddField("Volume", s.AddSlider(() => S.Volume, () => $"{Mathf.RoundToInt(S.Volume * 100f)}",
+                    v => S.Volume = v, 0f, 2f, false, _ => Settings.Save()))
+                    .Tooltip("Volume", "Road traffic volume. It also follows the game's Main and Environment volume (Preferences > Sound).");
+                s.AddField("Heard", s.AddSlider(() => S.HeardVehicles, () => $"{S.HeardVehicles} nearest",
+                    v => S.HeardVehicles = Mathf.RoundToInt(v), 0f, 16f, true, _ => Settings.Save()))
+                    .Tooltip("Heard", "How many of the nearest vehicles you can hear at once.");
+            });
+
             b.AddLabel("<size=90%>Find other great mods at RailroaderMods.com</size>");
         }
 

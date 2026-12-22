@@ -236,6 +236,36 @@ namespace Cruisin
                 _nextBeams = Time.realtimeSinceStartup + 1f;
                 Beams(cam);
             }
+            Sounds(cam, dt);
+        }
+
+        // Engine and tyre sounds on the nearest few vehicles on the move (parked ones are switched off).
+        private const float Hearing = 300f;
+        private float _nextHeard;
+
+        private void Sounds(Vector3 cam, float dt)
+        {
+            if (Time.realtimeSinceStartup >= _nextHeard)
+            {
+                _nextHeard = Time.realtimeSinceStartup + 0.5f;
+                int n = S.Sound ? Mathf.Max(0, S.HeardVehicles) : 0;
+                var heard = new HashSet<Vehicle>(_vehicles
+                    .Where(v => v.Parked == null && v.Body != null && Edge.Flat(v.Front, cam) < Hearing)
+                    .OrderBy(v => Edge.Flat(v.Front, cam)).Take(n));
+                foreach (Vehicle v in _vehicles)
+                {
+                    if (v.Sound != null && (!v.Sound.Alive || !heard.Contains(v)))
+                    {
+                        v.Sound.Destroy();
+                        v.Sound = null;
+                    }
+                    else if (v.Sound == null && heard.Contains(v))
+                        v.Sound = new VehicleSound(v);
+                }
+            }
+            float volume = Mathf.Max(0f, S.Volume) * 0.5f * Game.Preferences.SoundVolumeMain / 0.8f * Game.Preferences.SoundVolumeEnvironment;
+            foreach (Vehicle v in _vehicles)
+                v.Sound?.Update(v, dt, cam, volume);
         }
 
         // Fed up waiting for a stopped train: back along this road and off somewhere else, by a way

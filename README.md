@@ -18,6 +18,7 @@ Cars, trucks and semis drive the map's roads around wherever you're looking, to 
 - **Destinations:** at most two vehicles head for the same dead end at once (three by an industry).
 - **Log trucks:** with the BMR Vehicles Pack, logging tractors haul loaded log trailers by day to the road ends by log loading tracks near you (Walker Logging and Connelly Creek on the base map, and any a mod adds), stand there while the logs come off, and leave with the empty trailer. One at a time to each landing.
 - **Lights:** from dusk to dawn the headlights, tail lights and marker lights glow, placed on each model's own lamps (with the BMR Vehicles Pack): amber clearance and side markers along semi trailers and trucks, the five amber ID lights on a tractor's cab roof, red markers on the back of trailers. The nearest vehicles cast real light down the road from both headlights. Brake lights come on bright, day or night, whenever a vehicle slows or stands in traffic.
+- **Sound:** the nearest vehicles on the move can be heard: engines (cars, gas trucks and diesel semis each their own note, up through the gears and louder pulling away), tyres on the road, Doppler as they go by, and the hiss of a semi's air brakes when it stops. The sounds are made in code, nothing recorded.
 - **Mix:** `TruckShare` of them are semis and as many again straight trucks; the rest are cars and light trucks.
 
 The roads come from the map itself when a railroad loads, including roads added by other mods. Roads that stop either side of a bridge are joined across it, and vehicles keep to the deck. Vehicles only run within a radius of the camera.
@@ -28,7 +29,7 @@ The roads come from the map itself when a railroad loads, including roads added 
 
 ## Settings
 
-On its own page in **Company > Settings** (under Mods): traffic on/off, how many vehicles by day (slide down for quieter roads, up for busier), how many are out at night, the share of trucks, how far around you traffic runs, cruising speed, and how many cast headlight beams. Changes take effect at once and are saved to `Cruisin.json` in the mod folder:
+On its own page in **Company > Settings** (under Mods): traffic on/off, how many vehicles by day (slide down for quieter roads, up for busier), how many are out at night, the share of trucks, how far around you traffic runs, cruising speed, how many cast headlight beams, and sound (on/off, volume, how many you hear). Changes take effect at once and are saved to `Cruisin.json` in the mod folder:
 
 | Setting | Default | |
 |---|---|---|
@@ -38,6 +39,9 @@ On its own page in **Company > Settings** (under Mods): traffic on/off, how many
 | `TruckShare` | `0.2` | share of semis (and again of straight trucks) |
 | `SpeedMph` | `35` | cruising speed on the open road |
 | `LitVehicles` | `8` | nearest vehicles casting real headlight beams at night |
+| `Sound` | `true` | engine and tyre sounds |
+| `Volume` | `1` | road traffic volume, 0-2 (also follows the game's Main and Environment volume) |
+| `HeardVehicles` | `8` | nearest vehicles you can hear |
 
 ## Install
 
@@ -52,8 +56,9 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
-### 0.3.2 (2026-12-22)
+### 0.4.0 (2026-12-22)
 
+- Vehicle sounds: the nearest vehicles on the move have engines (cars, gas trucks and diesel semis each their own note, rising through the gears and dropping at each shift, louder pulling away), tyre roar that grows with speed, Doppler as they pass, and a hiss of air brakes when a semi stops. All made in code; nothing recorded. New **Sound** section in the settings (on/off, volume, how many you hear); it also follows the game's Main and Environment volume.
 - Vehicles keep to their lane straight across bridges and straight past junctions instead of zigzagging to the middle of the road at every join (e.g. the Whittier wye bridge and the T by Whittier station). They still ease to the middle at dead ends and where they turn.
 - A side road meeting a road part way along no longer pulls the junction (and the road going straight on) over toward it.
 

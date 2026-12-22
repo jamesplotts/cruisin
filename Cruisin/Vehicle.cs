@@ -31,6 +31,7 @@ namespace Cruisin
         public Crossing StopAt, StopDone;          // stop-and-go at a crossing with a train standing by it
         public float StopSince, StopDoneAt;
         public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
+        public VehicleSound Sound;                 // while it's one of the nearest few (rides on the body)
         public float HeldFor;                      // seconds waited there
         private float _turn = -1f;                 // >= 0 while swinging round to leave the way it came
         private Quaternion _turnFrom, _turnTo;
