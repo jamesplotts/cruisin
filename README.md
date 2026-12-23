@@ -56,6 +56,11 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.1 (2026-12-23)
+
+- No more waiting on the rails where a junction is just past a crossing (e.g. the crossing west of Governor's Island): a vehicle that would have to wait for its turn at the junction with any of it on the tracks now queues and waits short of the crossing instead, and goes over once the junction is its own.
+- A vehicle slowing down just beyond a crossing counts as in the way: the next one waits short of the crossing until there's room past it.
+
 ### 0.4.0 (2026-12-22)
 
 - Vehicle sounds: the nearest vehicles on the move have engines (cars, gas trucks and diesel semis each their own note, rising through the gears and dropping at each shift, louder pulling away), tyre roar that grows with speed, Doppler as they pass, and a hiss of air brakes when a semi stops. All made in code; nothing recorded. New **Sound** section in the settings (on/off, volume, how many you hear); it also follows the game's Main and Environment volume.

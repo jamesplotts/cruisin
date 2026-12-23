@@ -14,6 +14,8 @@ namespace Cruisin
         internal const float StopLine = 11f;      // stop this far short of the junction's middle
         private const float Approach = 30f;       // start queueing this close
         private const float HoldLimit = 25f;      // seconds before a hold lapses
+        private const float CrossingApproach = 30f;   // queue this far short of a crossing just before a junction
+        private const float Scan = 90f;           // how far ahead to look for a junction (and crossings before it)
 
         private sealed class State
         {
@@ -36,6 +38,8 @@ namespace Cruisin
 
         // How far ahead the vehicle may go before the next junction: a stop-line distance when it
         // has to wait there, else infinity. Called every tick for each moving vehicle.
+        // It never waits on the rails: when waiting at the stop line would leave any of it on a grade
+        // crossing (a T just past the tracks), it queues and waits short of the crossing instead.
         internal static float Limit(Vehicle v)
         {
             float now = Time.realtimeSinceStartup;
@@ -43,17 +47,41 @@ namespace Cruisin
             foreach (State s in States.Values)
                 s.Holders.RemoveAll(h => h.v == v && (v.Odometer >= h.until || now - h.since > HoldLimit));
 
-            // The next junction on its way, how far off, and the roads in and out.
+            // The next junction on its way, how far off, the roads in and out, and any crossings before it.
             float along = 0f;
+            var crossings = new List<(float near, float far)>();
             for (int li = v.Leg; li < v.Legs.Count; li++)
             {
                 var (edge, forward) = v.Legs[li];
-                along += li == v.Leg ? edge.Length - v.S : edge.Length;
-                if (along > Approach)
+                float start = li == v.Leg ? v.S : 0f;
+                foreach (Crossing c in edge.Crossings)
+                {
+                    float cs = forward ? c.S : edge.Length - c.S;
+                    float far = along + cs + c.Half - start;
+                    if (far > 0f)
+                        crossings.Add((along + cs - c.Half - start, far));
+                }
+                along += edge.Length - start;
+                if (along > Scan)
                     break;
                 Node end = forward ? edge.B : edge.A;
                 if (end.Edges.Count < 3)
                     continue;
+                // Where it waits: the stop line, or short of a crossing it would otherwise stand on.
+                float stop = along - StopLine;
+                bool moved = false;
+                foreach (var (near, far) in crossings.OrderByDescending(x => x.near))
+                {
+                    if (near < 0.5f)
+                        break;     // already on it: clear it and wait at the stop line
+                    if (far > stop - v.Kind.Reach - 1f && near < stop + v.Kind.Overhang + 1f)
+                    {
+                        stop = near - 1.5f - v.Kind.Overhang;
+                        moved = true;
+                    }
+                }
+                if (stop > (moved ? CrossingApproach : Approach - StopLine))
+                    break;
                 Edge to = li + 1 < v.Legs.Count ? v.Legs[li + 1].edge : null;   // null: its trip ends here and it picks a way on
                 if (!States.TryGetValue(end, out State st))
                     States[end] = st = new State();
@@ -71,7 +99,7 @@ namespace Cruisin
                     st.Holders.Add((v, edge, to, v.Odometer + along + v.Kind.Length + 10f, now));
                     return float.PositiveInfinity;
                 }
-                return along - StopLine;
+                return stop;
             }
             return float.PositiveInfinity;
         }

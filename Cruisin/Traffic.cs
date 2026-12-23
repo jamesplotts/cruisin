@@ -426,7 +426,9 @@ namespace Cruisin
                 if (o == v)
                     continue;
                 float g = GapTo(v, o);
-                if (g >= 0f && o.Speed < 2f)
+                // Slow or slowing (coming up to a junction just past a crossing, say): don't follow
+                // it onto the rails unless there's room behind wherever it stops.
+                if (g >= 0f && o.Speed < 5f)
                     blocked = Mathf.Min(blocked, g - o.Kind.Reach - 2f);
             }
             float stopAt = Junctions.Limit(v);
