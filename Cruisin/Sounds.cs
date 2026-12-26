@@ -69,21 +69,28 @@ namespace Cruisin
             return Normalize(Smooth(raw, 0.45f), 0.9f);
         }
 
-        // Tyres on the road: a band of noise with a slow waver.
+        // Tyres on the road: a long, steady low-end road rumble with a soft tread body, no pulsing
+        // and no bright white-noise hiss.
         private static float[] TireLoop()
         {
-            int n = (int)(Rate * Loop);
+            int n = (int)(Rate * 6f);
             var rng = new System.Random(77);
-            var hi = Noise(n, rng, 0.25f);
-            var lo = Smooth(hi, 0.04f);
+            var rumble = Smooth(Noise(n, rng, 0.06f), 0.06f);
+            var dc = Smooth(rumble, 0.008f);
+            for (int i = 0; i < n; i++)
+                rumble[i] -= dc[i];
+            Normalize(rumble, 1f);
+
+            var tread = Smooth(Noise(n, rng, 0.16f), 0.16f);
+            var treadLo = Smooth(tread, 0.05f);
+            for (int i = 0; i < n; i++)
+                tread[i] -= treadLo[i];
+            Normalize(tread, 1f);
+
             var data = new float[n];
             for (int i = 0; i < n; i++)
-            {
-                float t = (float)i / Rate;
-                float waver = 0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 1.5f * t);
-                data[i] = (hi[i] - lo[i]) * waver;
-            }
-            return Normalize(data, 0.8f);
+                data[i] = rumble[i] * 0.85f + tread[i] * 0.18f;
+            return Normalize(data, 0.7f);
         }
 
         // Air brakes setting as a semi stops: a sharp hiss that tails away.
@@ -164,7 +171,7 @@ namespace Cruisin
             _go.transform.SetParent(v.Body, false);
             _go.transform.localPosition = new Vector3(0f, 1f, v.Kind.Prefab != null ? v.Kind.Front - 1.2f : 1.5f);
             _engine = Source(SoundBank.Engine(_class), reach, true);
-            _tires = Source(SoundBank.Tires, reach * 0.6f, true);
+            _tires = Source(SoundBank.Tires, reach * 0.45f, true);
             _fx = Source(null, reach, false);
             _rpm = 0.75f;
         }
@@ -241,8 +248,8 @@ namespace Cruisin
             _engine.pitch = _rpm * _doppler;
             _engine.volume = volume * _loud * (0.4f + 0.6f * _throttle) * (0.75f + 0.35f * frac);
             float roll = Mathf.Clamp01(speed / 22f);
-            _tires.pitch = (0.7f + speed / 35f) * _doppler;
-            _tires.volume = volume * (0.25f + 0.35f * _loud) * Mathf.Pow(roll, 1.3f);
+            _tires.pitch = (0.75f + speed / 45f) * _doppler;
+            _tires.volume = volume * (0.14f + 0.2f * _loud) * Mathf.Pow(roll, 1.8f);
 
             if (speed > 2f)
                 _moving = true;

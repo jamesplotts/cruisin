@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.2 (2026-12-26)
+
+- Reworked the tyre/road sound: replaced the short, bright pulsing noise loop with a steady 6-second low-end road rumble and soft tread body, mixed quieter underneath the engine.
+
 ### 0.4.1 (2026-12-23)
 
 - No more waiting on the rails where a junction is just past a crossing (e.g. the crossing west of Governor's Island): a vehicle that would have to wait for its turn at the junction with any of it on the tracks now queues and waits short of the crossing instead, and goes over once the junction is its own.
