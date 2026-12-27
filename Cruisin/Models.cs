@@ -244,6 +244,21 @@ namespace Cruisin
             if (Brake != null) UnityEngine.Object.Destroy(Brake);
             if (Amber != null) UnityEngine.Object.Destroy(Amber);
             Headlight = Tail = Brake = Amber = Template = null;
+            var meshes = new HashSet<Mesh>();
+            foreach (Kind k in Cars.Concat(Trucks).Concat(Semis))
+            {
+                if (k.Body?.Mesh != null) meshes.Add(k.Body.Mesh);
+                if (k.Trailer?.Mesh != null) meshes.Add(k.Trailer.Mesh);
+            }
+            foreach (var pair in LogRigs)
+            {
+                if (pair.loaded?.Body?.Mesh != null) meshes.Add(pair.loaded.Body.Mesh);
+                if (pair.loaded?.Trailer?.Mesh != null) meshes.Add(pair.loaded.Trailer.Mesh);
+                if (pair.empty?.Body?.Mesh != null) meshes.Add(pair.empty.Body.Mesh);
+                if (pair.empty?.Trailer?.Mesh != null) meshes.Add(pair.empty.Trailer.Mesh);
+            }
+            foreach (Mesh mesh in meshes)
+                UnityEngine.Object.Destroy(mesh);
             Cars.Clear();
             Trucks.Clear();
             Semis.Clear();

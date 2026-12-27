@@ -56,6 +56,9 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.4 (2026-12-27)
+- Fix memory leak: destroy fallback OBJ Mesh assets in Models.Unload() when running without MM Vehicles Pack.
+
 ### 0.4.3 (2026-12-27)
 
 - Fixed junction deadlocks after trains clear a crossing: vehicles waiting behind another car on the same road can no longer jump ahead in the junction queue and deadlock with the leader; vehicles stopped for a busy crossing don't claim/hog the junction hold; and a vehicle already past its stop line is never frozen inside the junction or on the tracks.
