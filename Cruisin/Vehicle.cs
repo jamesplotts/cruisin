@@ -44,6 +44,71 @@ namespace Cruisin
 
         public (Edge edge, bool forward) Current => Legs[Leg];
         public Vector3 Front { get; private set; }
+        public Vector3 Forward
+        {
+            get
+            {
+                if (_body == null)
+                    return Vector3.forward;
+                Vector3 f = _body.localRotation * Vector3.forward;
+                f.y = 0f;
+                return f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
+            }
+        }
+
+        // Horizontal distance from game-space point p to this vehicle's body (and trailer if semi).
+        public float DistanceTo(Vector3 p)
+        {
+            if (_body == null)
+                return float.PositiveInfinity;
+            Vector3 fwd = Forward;
+            Vector3 a = Front + fwd * Kind.Overhang;
+            Vector3 b = Front - fwd * (Kind.Semi ? Kind.Wheelbase + 1.5f : Kind.Reach);
+            float d = ToSegment(p, a, b);
+            if (_trailer != null && _axlesSet)
+            {
+                Vector3 king = Front - fwd * (Kind.Wheelbase - Kind.FifthWheel);
+                Vector3 tf = king - _axles;
+                tf.y = 0f;
+                if (tf.sqrMagnitude > 1e-4f)
+                {
+                    tf.Normalize();
+                    d = Mathf.Min(d, ToSegment(p, king + tf * 1.2f, _axles - tf * 2.5f));
+                }
+            }
+            return d;
+        }
+
+        private static float ToSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = new Vector2(b.x - a.x, b.z - a.z);
+            var ap = new Vector2(p.x - a.x, p.z - a.z);
+            float t = Mathf.Clamp01(Vector2.Dot(ap, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            return (ap - ab * t).magnitude;
+        }
+
+        // Point and heading d metres ahead along this vehicle's planned legs (in its lane).
+        public bool PointAhead(float d, out Vector3 pos, out Vector3 dir)
+        {
+            float left = d;
+            for (int li = Leg; li < Legs.Count; li++)
+            {
+                var leg = Legs[li];
+                float start = li == Leg ? S : 0f;
+                float rest = leg.edge.Length - start;
+                if (left <= rest)
+                {
+                    pos = LanePoint(leg, start + left, out dir,
+                        li > 0 ? Legs[li - 1] : ((Edge, bool)?)null,
+                        li + 1 < Legs.Count ? Legs[li + 1] : ((Edge, bool)?)null);
+                    return true;
+                }
+                left -= rest;
+            }
+            pos = Front;
+            dir = Forward;
+            return false;
+        }
 
         public Vehicle(Models.Kind kind, Transform parent, Color paint)
         {

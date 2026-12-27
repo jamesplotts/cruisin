@@ -56,6 +56,12 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.3 (2026-12-27)
+
+- Fixed junction deadlocks after trains clear a crossing: vehicles waiting behind another car on the same road can no longer jump ahead in the junction queue and deadlock with the leader; vehicles stopped for a busy crossing don't claim/hog the junction hold; and a vehicle already past its stop line is never frozen inside the junction or on the tracks.
+- Vehicles now wait before entering a junction if a busy crossing right past the junction would leave them parked across the intersection.
+- Side-road traffic no longer drives through a car or semi (including its trailer) stopped across an intersection: both the junction occupancy check and a cross-traffic obstacle check keep approaching cars clear of vehicles blocking their path.
+
 ### 0.4.2 (2026-12-26)
 
 - Reworked the tyre/road sound: replaced the short, bright pulsing noise loop with a steady 6-second low-end road rumble and soft tread body, mixed quieter underneath the engine.

@@ -431,8 +431,10 @@ namespace Cruisin
                 if (g >= 0f && o.Speed < 5f)
                     blocked = Mathf.Min(blocked, g - o.Kind.Reach - 2f);
             }
-            float stopAt = Junctions.Limit(v);
+            float stopAt = Junctions.Limit(v, _vehicles);
             blocked = Mathf.Min(blocked, stopAt);
+            float crossStop = CrossObstacle(v);
+            blocked = Mathf.Min(blocked, crossStop);
             {
                 float total = 0f;
                 for (int li = v.Leg; li < v.Legs.Count; li++)
@@ -513,9 +515,12 @@ namespace Cruisin
                 if (li + 1 >= v.Legs.Count && end.Edges.Count < 3)
                     target = Mathf.Min(target, StopWithin(along - ParkGap(end, v)));
             }
-            // Stop-sign rules at junctions.
+            // Stop-sign rules at junctions, and cross-traffic physically blocking our lane (e.g. a
+            // vehicle or semi trailer stopped across an intersection waiting for a crossing).
             if (!float.IsPositiveInfinity(stopAt))
                 target = Mathf.Min(target, StopWithin(stopAt));
+            if (!float.IsPositiveInfinity(crossStop))
+                target = Mathf.Min(target, StopWithin(crossStop));
             // The vehicle ahead in the same lane.
             foreach (Vehicle o in _vehicles)
             {
@@ -542,8 +547,42 @@ namespace Cruisin
 
         private static float StopWithin(float d) => d <= 0f ? 0f : Mathf.Sqrt(2f * Brake * 0.7f * d);
 
+        // How far ahead another vehicle (not already in our lane via GapTo) physically lies across
+        // our upcoming path — e.g. a car or semi parked across an intersection waiting for a crossing.
+        private float CrossObstacle(Vehicle v)
+        {
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                Vehicle o = _vehicles[i];
+                if (o == v || o.Root == null || o.Parked != null)
+                    continue;
+                if (Edge.Flat(v.Front, o.Front) > 45f)
+                    continue;
+                if (GapTo(v, o) >= 0f)
+                    continue;
+                float clearance = (v.Kind.Width + o.Kind.Width) * 0.5f + 0.35f;
+                for (float d = 2f; d <= 24f; d += 2f)
+                {
+                    if (d - v.Kind.Overhang - 2f >= best)
+                        break;
+                    if (!v.PointAhead(d, out Vector3 p, out Vector3 dir))
+                        break;
+                    // Ignore normal oncoming traffic moving in the opposite lane.
+                    if (o.Speed > 1.5f && Vector3.Dot(dir, o.Forward) < -0.7f)
+                        continue;
+                    if (o.DistanceTo(p) < clearance && (o.Speed < 1.5f || Edge.Flat(o.Front, p) < d))
+                    {
+                        best = Mathf.Min(best, d - v.Kind.Overhang - 2f);
+                        break;
+                    }
+                }
+            }
+            return best;
+        }
+
         // How far ahead o is along v's way (same lane, same direction), or -1 when it isn't ahead.
-        private static float GapTo(Vehicle v, Vehicle o)
+        internal static float GapTo(Vehicle v, Vehicle o)
         {
             if (o.Parked != null)
             {
