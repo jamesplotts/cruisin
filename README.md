@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.6 (2026-12-28)
+
+- Taillights and brake lights now match Ela Meat Packing's semi trailer: rear-facing taillight lenses are nudged slightly outward with rounded bulb depth so they read cleanly from angled/overhead views, and the nearest lit vehicles at night get twin rear red point-light glows (on the trailer for semis, on the body for cars and trucks) that flare brighter immediately when braking.
+
 ### 0.4.5 (2026-12-28)
 
 - Brighter, more realistic headlights at night (matching Ela Meat Packing's semi): guaranteed an emission-capable shader for lamp lenses, nudged headlight lenses slightly forward with rounded bulb depth so they show cleanly from angled/overhead views, and added a small warm point-light glow at each headlight lens alongside the forward beam so the lamp housings and front of the vehicle light up.

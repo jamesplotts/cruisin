@@ -15,6 +15,7 @@ namespace Cruisin
         public GameObject Root;
         private Transform _body, _trailer;
         public Transform Body => _body;
+        public Transform Trailer => _trailer;
 
         public List<(Edge edge, bool forward)> Legs = new List<(Edge, bool)>();
         public int Leg;
@@ -144,10 +145,15 @@ namespace Cruisin
         private readonly List<GameObject> _markers = new List<GameObject>();
         private readonly List<MeshRenderer> _tails = new List<MeshRenderer>();
         public readonly List<Vector3> HeadLocal = new List<Vector3>();   // headlight centres on the body
+        public readonly List<(Transform on, Vector3 at)> TailLocal = new List<(Transform, Vector3)>();   // rear taillight glow points (trailer for semis, body otherwise)
         private bool _night, _braking;
+        public bool Braking => _braking;
 
         private void AddLamps(Transform on, string propId, float width, float front, float rear, bool heads)
         {
+            // For a semi, the trailer's rear taillights replace the tractor's for rear glow point lights.
+            if (!heads)
+                TailLocal.Clear();
             if (propId != null && LampData.ByModel.TryGetValue(propId, out Lamp[] lamps))
             {
                 foreach (Lamp l in lamps)
@@ -166,7 +172,16 @@ namespace Cruisin
                             HeadLocal.Add(at + new Vector3(0f, 0f, 0.14f));
                             break;
                         case 1:
-                            _tails.Add(Lamp(on, Models.Tail, at, size).GetComponent<MeshRenderer>());
+                            if (size.x >= size.z)
+                            {
+                                // Rear-facing taillight: nudge slightly back with rounded bulb depth so it reads cleanly from above/behind.
+                                var tailSize = new Vector3(Mathf.Max(size.x, 0.16f), Mathf.Max(size.y, 0.14f), Mathf.Max(size.z, 0.10f));
+                                _tails.Add(Lamp(on, Models.Tail, at + new Vector3(0f, 0f, -0.03f), tailSize).GetComponent<MeshRenderer>());
+                                if (TailLocal.Count < 2)
+                                    TailLocal.Add((on, at + new Vector3(0f, 0f, -0.14f)));
+                            }
+                            else
+                                _tails.Add(Lamp(on, Models.Tail, at, size).GetComponent<MeshRenderer>());
                             break;
                         case 2:
                             _markers.Add(Lamp(on, Models.Tail, at, size, false));
@@ -188,7 +203,9 @@ namespace Cruisin
                         _heads.Add(Lamp(on, Models.Headlight, at, new Vector3(0.22f, 0.22f, 0.14f)));
                         HeadLocal.Add(at + new Vector3(0f, 0f, 0.12f));
                     }
-                    _tails.Add(Lamp(on, Models.Tail, new Vector3(side * (x + 0.1f), 0.8f, rear + 0.02f), new Vector3(0.12f, 0.1f, 0.04f)).GetComponent<MeshRenderer>());
+                    var tat = new Vector3(side * (x + 0.1f), 0.8f, rear - 0.03f);
+                    _tails.Add(Lamp(on, Models.Tail, tat, new Vector3(0.16f, 0.14f, 0.10f)).GetComponent<MeshRenderer>());
+                    TailLocal.Add((on, tat + new Vector3(0f, 0f, -0.11f)));
                 }
             }
             Apply();
@@ -219,6 +236,7 @@ namespace Cruisin
             Transform old = _trailer;
             _markers.RemoveAll(g => g == null || g.transform.IsChildOf(old));
             _tails.RemoveAll(r => r == null || r.transform.IsChildOf(old));
+            TailLocal.RemoveAll(t => t.on == null || t.on == old);
             Object.Destroy(old.gameObject);
             Kind = kind;
             _trailer = PropVehicles.Make("Trailer", kind.TrailerPrefab, Root.transform, _trailerPaint).transform;

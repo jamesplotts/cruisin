@@ -21,6 +21,7 @@ namespace Cruisin
         private readonly List<Vehicle> _vehicles = new List<Vehicle>();
         private readonly List<Light> _beams = new List<Light>();
         private readonly List<Light> _glows = new List<Light>();
+        private readonly List<(Light l, Vehicle v)> _tailGlows = new List<(Light, Vehicle)>();
         private int _errors;
         private float _lastError = -1000f;
         private IDisposable _clock;
@@ -69,6 +70,10 @@ namespace Cruisin
                 if (l != null)
                     Destroy(l.gameObject);
             _glows.Clear();
+            foreach (var t in _tailGlows)
+                if (t.l != null)
+                    Destroy(t.l.gameObject);
+            _tailGlows.Clear();
         }
 
         private void Update()
@@ -240,6 +245,12 @@ namespace Cruisin
             {
                 _nextBeams = Time.realtimeSinceStartup + 1f;
                 Beams(cam);
+            }
+            for (int i = 0; i < _tailGlows.Count; i++)
+            {
+                var (l, v) = _tailGlows[i];
+                if (l != null && l.enabled && v != null)
+                    l.intensity = v.Braking ? 1.8f : 0.45f;
             }
             Sounds(cam, dt);
         }
@@ -660,6 +671,7 @@ namespace Cruisin
             // Beams and glows ride on a vehicle's body, so they go when that vehicle is cleared away.
             _beams.RemoveAll(b => b == null);
             _glows.RemoveAll(g => g == null);
+            _tailGlows.RemoveAll(t => t.l == null);
             while (_beams.Count < n * 2)
             {
                 var go = new GameObject("Cruisin Beam");
@@ -684,6 +696,17 @@ namespace Cruisin
                 l.shadows = LightShadows.None;
                 _glows.Add(l);
             }
+            while (_tailGlows.Count < n * 2)
+            {
+                var go = new GameObject("Cruisin TailGlow");
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = new Color(1f, 0.12f, 0.07f);
+                l.range = 3.8f;
+                l.intensity = 0.45f;
+                l.shadows = LightShadows.None;
+                _tailGlows.Add((l, null));
+            }
             foreach (Vehicle v in _vehicles)
             {
                 v.SetLamps(_dark);
@@ -706,11 +729,30 @@ namespace Cruisin
                     a = new Vector3(-0.6f, 0.9f, z);
                     b = new Vector3(0.6f, 0.9f, z);
                 }
+                Transform taOn, tbOn;
+                Vector3 ta, tb;
+                if (v.TailLocal.Count >= 2 && v.TailLocal[0].on != null && v.TailLocal[1].on != null)
+                {
+                    (taOn, ta) = v.TailLocal[0];
+                    (tbOn, tb) = v.TailLocal[1];
+                }
+                else
+                {
+                    taOn = tbOn = v.Trailer != null ? v.Trailer : v.Body;
+                    float z = v.Trailer != null ? (v.Kind.TrailerRear != 0f ? v.Kind.TrailerRear - 0.14f : -4.7f) : v.Kind.Rear - 0.14f;
+                    float x = v.Trailer != null ? 0.95f : 0.65f;
+                    float y = v.Trailer != null ? 1.15f : 0.85f;
+                    ta = new Vector3(-x, y, z);
+                    tb = new Vector3(x, y, z);
+                }
+                float tailInt = v.Braking ? 1.8f : 0.45f;
                 Aim(_beams[k], v, a);
-                Glow(_glows[k], v, a);
+                Glow(_glows[k], v.Body, a);
+                TailGlow(k, v, taOn, ta, tailInt);
                 k++;
                 Aim(_beams[k], v, b);
-                Glow(_glows[k], v, b);
+                Glow(_glows[k], v.Body, b);
+                TailGlow(k, v, tbOn, tb, tailInt);
                 k++;
             }
             for (int i = k; i < _beams.Count; i++)
@@ -719,6 +761,9 @@ namespace Cruisin
             for (int i = k; i < _glows.Count; i++)
                 if (_glows[i].enabled)
                     _glows[i].enabled = false;
+            for (int i = k; i < _tailGlows.Count; i++)
+                if (_tailGlows[i].l.enabled)
+                    _tailGlows[i].l.enabled = false;
         }
 
         private static void Aim(Light l, Vehicle v, Vector3 at)
@@ -729,11 +774,21 @@ namespace Cruisin
             l.enabled = true;
         }
 
-        private static void Glow(Light l, Vehicle v, Vector3 at)
+        private static void Glow(Light l, Transform on, Vector3 at)
         {
-            l.transform.SetParent(v.Body, false);
+            l.transform.SetParent(on, false);
             l.transform.localPosition = at;
             l.enabled = true;
+        }
+
+        private void TailGlow(int idx, Vehicle v, Transform on, Vector3 at, float intensity)
+        {
+            Light l = _tailGlows[idx].l;
+            l.transform.SetParent(on, false);
+            l.transform.localPosition = at;
+            l.intensity = intensity;
+            l.enabled = true;
+            _tailGlows[idx] = (l, v);
         }
     }
 }
