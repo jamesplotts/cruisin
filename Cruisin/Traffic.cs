@@ -250,7 +250,7 @@ namespace Cruisin
             {
                 var (l, v) = _tailGlows[i];
                 if (l != null && l.enabled && v != null)
-                    l.intensity = v.Braking ? 1.8f : 0.45f;
+                    l.intensity = v.Braking ? 3.0f : 0.9f;
             }
             Sounds(cam, dt);
         }
@@ -700,10 +700,12 @@ namespace Cruisin
             {
                 var go = new GameObject("Cruisin TailGlow");
                 var l = go.AddComponent<Light>();
-                l.type = LightType.Point;
+                l.type = LightType.Spot;
                 l.color = new Color(1f, 0.12f, 0.07f);
-                l.range = 3.8f;
-                l.intensity = 0.45f;
+                l.range = 5.5f;
+                l.spotAngle = 110f;
+                l.innerSpotAngle = 50f;
+                l.intensity = 0.9f;
                 l.shadows = LightShadows.None;
                 _tailGlows.Add((l, null));
             }
@@ -745,7 +747,7 @@ namespace Cruisin
                     ta = new Vector3(-x, y, z);
                     tb = new Vector3(x, y, z);
                 }
-                float tailInt = v.Braking ? 1.8f : 0.45f;
+                float tailInt = v.Braking ? 3.0f : 0.9f;
                 Aim(_beams[k], v, a);
                 Glow(_glows[k], v.Body, a);
                 TailGlow(k, v, taOn, ta, tailInt);
@@ -786,6 +788,7 @@ namespace Cruisin
             Light l = _tailGlows[idx].l;
             l.transform.SetParent(on, false);
             l.transform.localPosition = at;
+            l.transform.localRotation = Quaternion.Euler(8f, 180f, 0f);
             l.intensity = intensity;
             l.enabled = true;
             _tailGlows[idx] = (l, v);

@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.7 (2026-12-28)
+
+- Taillight glows now use rear-aimed wide spotlights instead of omnidirectional point lights, so their red glow casts strictly to the rear onto the road and no longer spills forward or reflects off the vehicle's own body.
+
 ### 0.4.6 (2026-12-28)
 
 - Taillights and brake lights now match Ela Meat Packing's semi trailer: rear-facing taillight lenses are nudged slightly outward with rounded bulb depth so they read cleanly from angled/overhead views, and the nearest lit vehicles at night get twin rear red point-light glows (on the trailer for semis, on the body for cars and trucks) that flare brighter immediately when braking.
