@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.5 (2026-12-28)
+
+- Brighter, more realistic headlights at night (matching Ela Meat Packing's semi): guaranteed an emission-capable shader for lamp lenses, nudged headlight lenses slightly forward with rounded bulb depth so they show cleanly from angled/overhead views, and added a small warm point-light glow at each headlight lens alongside the forward beam so the lamp housings and front of the vehicle light up.
+
 ### 0.4.4 (2026-12-27)
 - Fix memory leak: destroy fallback OBJ Mesh assets in Models.Unload() when running without MM Vehicles Pack.
 

@@ -159,8 +159,11 @@ namespace Cruisin
                         case 0:
                             if (!heads)
                                 break;
-                            _heads.Add(Lamp(on, Models.Headlight, at, size));
-                            HeadLocal.Add(at + new Vector3(0f, 0f, 0.12f));
+                            // Nudge slightly forward with a rounded bulb depth so the glowing lens clears
+                            // the bezel and reads as a bright headlight point from angled/overhead views.
+                            var bulbSize = new Vector3(Mathf.Max(size.x, 0.22f), Mathf.Max(size.y, 0.22f), Mathf.Max(size.z, 0.14f));
+                            _heads.Add(Lamp(on, Models.Headlight, at + new Vector3(0f, 0f, 0.04f), bulbSize));
+                            HeadLocal.Add(at + new Vector3(0f, 0f, 0.14f));
                             break;
                         case 1:
                             _tails.Add(Lamp(on, Models.Tail, at, size).GetComponent<MeshRenderer>());
@@ -181,8 +184,8 @@ namespace Cruisin
                 {
                     if (heads)
                     {
-                        var at = new Vector3(side * x, 0.95f, front - 0.02f);
-                        _heads.Add(Lamp(on, Models.Headlight, at, new Vector3(0.18f, 0.16f, 0.05f)));
+                        var at = new Vector3(side * x, 0.95f, front + 0.02f);
+                        _heads.Add(Lamp(on, Models.Headlight, at, new Vector3(0.22f, 0.22f, 0.14f)));
                         HeadLocal.Add(at + new Vector3(0f, 0f, 0.12f));
                     }
                     _tails.Add(Lamp(on, Models.Tail, new Vector3(side * (x + 0.1f), 0.8f, rear + 0.02f), new Vector3(0.12f, 0.1f, 0.04f)).GetComponent<MeshRenderer>());

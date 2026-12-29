@@ -112,6 +112,9 @@ namespace Cruisin
             if (Template != null)
                 return true;
             // A plain lit material from one of the map's props (the same kind Ela Meat Packing builds on).
+            // Prefer one that supports _EmissionColor so headlight/tail/marker lenses actually glow with bloom.
+            Material fallback = null;
+            int fallbackLayer = 0;
             foreach (Helpers.PropInstance prop in UnityEngine.Object.FindObjectsByType<Helpers.PropInstance>(FindObjectsSortMode.None))
             {
                 if (prop == null)
@@ -124,16 +127,29 @@ namespace Cruisin
                     string s = m.shader.name;
                     if (s.Contains("Unlit") || s.Contains("Terrain") || s.Contains("Water") || s.Contains("Tree") || s.Contains("Foliage"))
                         continue;
-                    Template = m;
-                    Layer = r.gameObject.layer;
-                    break;
+                    if (m.HasProperty("_EmissionColor"))
+                    {
+                        Template = m;
+                        Layer = r.gameObject.layer;
+                        break;
+                    }
+                    if (fallback == null)
+                    {
+                        fallback = m;
+                        fallbackLayer = r.gameObject.layer;
+                    }
                 }
                 if (Template != null)
                     break;
             }
             if (Template == null)
+            {
+                Template = fallback;
+                Layer = fallbackLayer;
+            }
+            if (Template == null)
                 return false;
-            Headlight = Emissive("lamp_headlight", new Color(0.96f, 0.94f, 0.80f));
+            Headlight = Emissive("lamp_headlight", new Color(1f, 0.97f, 0.86f));
             Tail = Emissive("lamp_red", new Color(0.82f, 0.08f, 0.06f));
             Brake = Emissive("lamp_brake", new Color(0.95f, 0.1f, 0.07f));
             if (Brake.HasProperty("_EmissionColor"))
@@ -185,8 +201,15 @@ namespace Cruisin
         private static Material Emissive(string name, Color c)
         {
             Material m = new Material(Mat("dark")) { name = "Cruisin " + name };
+            if (!m.HasProperty("_EmissionColor"))
+            {
+                Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                if (lit != null)
+                    m = new Material(lit) { name = "Cruisin " + name };
+            }
             Set(m, c, 0.7f, 0f);
             m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             if (m.HasProperty("_EmissionColor"))
                 m.SetColor("_EmissionColor", Color.black);
             return m;
@@ -205,11 +228,11 @@ namespace Cruisin
         internal static void SetLamps(bool on)
         {
             if (Headlight != null && Headlight.HasProperty("_EmissionColor"))
-                Headlight.SetColor("_EmissionColor", on ? new Color(9f, 8.4f, 6.4f) : Color.black);
+                Headlight.SetColor("_EmissionColor", on ? new Color(12f, 10.8f, 7.8f) : Color.black);
             if (Tail != null && Tail.HasProperty("_EmissionColor"))
-                Tail.SetColor("_EmissionColor", on ? new Color(3.2f, 0.14f, 0.07f) : Color.black);
+                Tail.SetColor("_EmissionColor", on ? new Color(3.6f, 0.16f, 0.08f) : Color.black);
             if (Amber != null && Amber.HasProperty("_EmissionColor"))
-                Amber.SetColor("_EmissionColor", on ? new Color(6f, 2.9f, 0.35f) : Color.black);
+                Amber.SetColor("_EmissionColor", on ? new Color(6.5f, 3.2f, 0.35f) : Color.black);
         }
 
         // A renderer for a mesh, its paint tinted.

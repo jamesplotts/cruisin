@@ -20,6 +20,7 @@ namespace Cruisin
         private Transform _root;
         private readonly List<Vehicle> _vehicles = new List<Vehicle>();
         private readonly List<Light> _beams = new List<Light>();
+        private readonly List<Light> _glows = new List<Light>();
         private int _errors;
         private float _lastError = -1000f;
         private IDisposable _clock;
@@ -64,6 +65,10 @@ namespace Cruisin
                 if (l != null)
                     Destroy(l.gameObject);
             _beams.Clear();
+            foreach (Light l in _glows)
+                if (l != null)
+                    Destroy(l.gameObject);
+            _glows.Clear();
         }
 
         private void Update()
@@ -640,18 +645,21 @@ namespace Cruisin
                 v.Start(legs, s);
                 v.Speed = v.Cruise * 0.8f;
                 v.Pose();
+                v.SetLamps(_dark);
                 _vehicles.Add(v);
                 return;
             }
         }
 
         // At night, real headlight beams on the nearest few vehicles that are moving: a spotlight at
-        // each headlight, aimed a touch down the road.
+        // each headlight aimed down the road, plus a small warm point light just ahead of each lens
+        // so the headlight housings and front of the vehicle glow brightly like real headlights.
         private void Beams(Vector3 cam)
         {
             int n = _dark ? Mathf.Max(0, S.LitVehicles) : 0;
-            // A beam rides on a vehicle's body, so it goes when that vehicle is cleared away.
+            // Beams and glows ride on a vehicle's body, so they go when that vehicle is cleared away.
             _beams.RemoveAll(b => b == null);
+            _glows.RemoveAll(g => g == null);
             while (_beams.Count < n * 2)
             {
                 var go = new GameObject("Cruisin Beam");
@@ -665,6 +673,17 @@ namespace Cruisin
                 l.shadows = LightShadows.None;
                 _beams.Add(l);
             }
+            while (_glows.Count < n * 2)
+            {
+                var go = new GameObject("Cruisin HeadGlow");
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = new Color(1f, 0.90f, 0.70f);
+                l.range = 2.4f;
+                l.intensity = 1.6f;
+                l.shadows = LightShadows.None;
+                _glows.Add(l);
+            }
             foreach (Vehicle v in _vehicles)
             {
                 v.SetLamps(_dark);
@@ -675,21 +694,31 @@ namespace Cruisin
             int k = 0;
             foreach (Vehicle v in lit)
             {
+                Vector3 a, b;
                 if (v.HeadLocal.Count >= 2)
                 {
-                    Aim(_beams[k++], v, v.HeadLocal[0]);
-                    Aim(_beams[k++], v, v.HeadLocal[1]);
+                    a = v.HeadLocal[0];
+                    b = v.HeadLocal[1];
                 }
                 else
                 {
                     float z = v.Kind.Prefab != null ? v.Kind.Front : v.Kind.Semi ? 4.5f : 2.6f;
-                    Aim(_beams[k++], v, new Vector3(-0.6f, 0.9f, z));
-                    Aim(_beams[k++], v, new Vector3(0.6f, 0.9f, z));
+                    a = new Vector3(-0.6f, 0.9f, z);
+                    b = new Vector3(0.6f, 0.9f, z);
                 }
+                Aim(_beams[k], v, a);
+                Glow(_glows[k], v, a);
+                k++;
+                Aim(_beams[k], v, b);
+                Glow(_glows[k], v, b);
+                k++;
             }
-            for (; k < _beams.Count; k++)
-                if (_beams[k].enabled)
-                    _beams[k].enabled = false;
+            for (int i = k; i < _beams.Count; i++)
+                if (_beams[i].enabled)
+                    _beams[i].enabled = false;
+            for (int i = k; i < _glows.Count; i++)
+                if (_glows[i].enabled)
+                    _glows[i].enabled = false;
         }
 
         private static void Aim(Light l, Vehicle v, Vector3 at)
@@ -697,6 +726,13 @@ namespace Cruisin
             l.transform.SetParent(v.Body, false);
             l.transform.localPosition = at;
             l.transform.localRotation = Quaternion.Euler(6f, 0f, 0f);
+            l.enabled = true;
+        }
+
+        private static void Glow(Light l, Vehicle v, Vector3 at)
+        {
+            l.transform.SetParent(v.Body, false);
+            l.transform.localPosition = at;
             l.enabled = true;
         }
     }
