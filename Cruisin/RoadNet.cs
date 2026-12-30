@@ -18,6 +18,7 @@ namespace Cruisin
         public float[] S;          // distance along at each point
         public Node A, B;
         public float Length;
+        public bool Bridge;
         public List<Crossing> Crossings = new List<Crossing>();
 
         public void Finish()
@@ -428,10 +429,14 @@ namespace Cruisin
                 }
                 if (best == null)
                     continue;
-                var e = new Edge { Id = Edges.Count, A = a, B = best };
+                var e = new Edge { Id = Edges.Count, A = a, B = best, Bridge = true };
+                Vector3 pa = Vehicle.Ground(a.Pos);
+                Vector3 pb = Vehicle.Ground(best.Pos);
+                if (Mathf.Abs(pa.y - a.Pos.y) > 1f) pa = a.Pos;
+                if (Mathf.Abs(pb.y - best.Pos.y) > 1f) pb = best.Pos;
                 int steps = Mathf.Max(1, Mathf.CeilToInt(bestD / Step));
                 for (int i = 0; i <= steps; i++)
-                    e.P.Add(Vector3.Lerp(a.Pos, best.Pos, i / (float)steps));
+                    e.P.Add(Vector3.Lerp(pa, pb, i / (float)steps));
                 e.Finish();
                 Edges.Add(e);
                 a.Edges.Add(e);

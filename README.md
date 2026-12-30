@@ -56,6 +56,11 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.9 (2026-12-30)
+
+- Fixed vehicles glitching/snapping vertically at bridge abutments: replaced the abrupt 1 m terrain-height cutoff in `Ground()` with a smooth blend back to bridge deck height as terrain drops away, snapped joined bridge endpoints flush with the abutment ground height, and fixed semi trailer axles to use the road height under the trailer rather than the tractor's fifth wheel.
+- Boosted headlight lens HDR emission and local glow intensity (and synced lamp material state in `Beams()`) so headlights glow visibly even when they are on during overcast/dawn/dusk daytime.
+
 ### 0.4.8 (2026-12-29)
 
 - Fixed traffic bottlenecks around trackside spurs and short dead-end crossings (such as Barker's Creek Pulpwood Spur east of Wilmont):

@@ -224,15 +224,15 @@ namespace Cruisin
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         }
 
-        // Lights on (dusk to dawn) or off, for every vehicle at once.
+        // Lights on (dusk to dawn / overcast) or off, for every vehicle at once.
         internal static void SetLamps(bool on)
         {
             if (Headlight != null && Headlight.HasProperty("_EmissionColor"))
-                Headlight.SetColor("_EmissionColor", on ? new Color(12f, 10.8f, 7.8f) : Color.black);
+                Headlight.SetColor("_EmissionColor", on ? new Color(22f, 20f, 14.5f) : Color.black);
             if (Tail != null && Tail.HasProperty("_EmissionColor"))
-                Tail.SetColor("_EmissionColor", on ? new Color(3.6f, 0.16f, 0.08f) : Color.black);
+                Tail.SetColor("_EmissionColor", on ? new Color(4.5f, 0.2f, 0.1f) : Color.black);
             if (Amber != null && Amber.HasProperty("_EmissionColor"))
-                Amber.SetColor("_EmissionColor", on ? new Color(6.5f, 3.2f, 0.35f) : Color.black);
+                Amber.SetColor("_EmissionColor", on ? new Color(7.5f, 3.6f, 0.4f) : Color.black);
         }
 
         // A renderer for a mesh, its paint tinted.

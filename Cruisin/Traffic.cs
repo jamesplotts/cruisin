@@ -721,8 +721,8 @@ namespace Cruisin
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.color = new Color(1f, 0.90f, 0.70f);
-                l.range = 2.4f;
-                l.intensity = 1.6f;
+                l.range = 2.6f;
+                l.intensity = 2.4f;
                 l.shadows = LightShadows.None;
                 _glows.Add(l);
             }
@@ -739,6 +739,7 @@ namespace Cruisin
                 l.shadows = LightShadows.None;
                 _tailGlows.Add((l, null));
             }
+            Models.SetLamps(_dark);
             foreach (Vehicle v in _vehicles)
             {
                 v.SetLamps(_dark);

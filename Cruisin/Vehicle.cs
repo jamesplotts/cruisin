@@ -559,7 +559,9 @@ namespace Cruisin
                     back.y = 0f;
                     if (back.sqrMagnitude < 1e-4f)
                         back = -fwd;
-                    _axles = Ground(king + back.normalized * gap);
+                    Vector3 target = king + back.normalized * gap;
+                    target.y = BehindBy(Kind.Wheelbase - Kind.FifthWheel + gap).y;
+                    _axles = Ground(target);
                 }
                 Vector3 tf = king - _axles;
                 if (tf.sqrMagnitude > 1e-4f)
@@ -582,10 +584,20 @@ namespace Cruisin
                 Vector3 o = t.GetPosition(), size = t.terrainData.size;
                 if (w.x < o.x || w.z < o.z || w.x > o.x + size.x || w.z > o.z + size.z)
                     continue;
-                // The ground, unless it's well below the road (a bridge) or far off it.
+                // Follow terrain on normal roads, and blend smoothly back to road/deck height when
+                // terrain drops away under a bridge (no abrupt 1 m step at bridge abutments).
                 float h = t.SampleHeight(w) + o.y;
-                if (h > w.y - 1f && h < w.y + 4f)
-                    w.y = h;
+                if (h >= w.y)
+                {
+                    if (h < w.y + 4f)
+                        w.y = h;
+                }
+                else
+                {
+                    float drop = w.y - h;
+                    if (drop < 0.6f)
+                        w.y = Mathf.Lerp(h, w.y, Mathf.Clamp01((drop - 0.15f) / 0.45f));
+                }
                 return WorldTransformer.WorldToGame(w);
             }
             return game;
