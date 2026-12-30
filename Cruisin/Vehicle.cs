@@ -34,6 +34,8 @@ namespace Cruisin
         public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
         public VehicleSound Sound;                 // while it's one of the nearest few (rides on the body)
         public float HeldFor;                      // seconds waited there
+        public bool WaitingForTrain;               // stopped for a moving/approaching train this tick
+        public float StuckFor;                     // seconds stopped without a moving train (anti-bottleneck)
         private float _turn = -1f;                 // >= 0 while swinging round to leave the way it came
         private Quaternion _turnFrom, _turnTo;
 

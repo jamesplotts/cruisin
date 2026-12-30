@@ -218,6 +218,7 @@ namespace Cruisin
                     continue;
                 }
                 v.HeldAt = null;
+                v.WaitingForTrain = false;
                 float target = TargetSpeed(v);
                 // Brake lights: slowing down, or standing in traffic.
                 v.SetBraking(v.Speed > 0.5f ? target < v.Speed - 0.4f : target < 0.5f);
@@ -229,6 +230,23 @@ namespace Cruisin
                 }
                 else
                     v.HeldFor = 0f;
+                // Anti-bottleneck: if stopped for a long time with no moving train holding us up, break the jam.
+                if (v.Speed < 0.2f && !v.WaitingForTrain)
+                {
+                    v.StuckFor += dt;
+                    if (v.StuckFor >= 45f && !v.Kind.Semi && TryUTurn(v))
+                    {
+                        v.StuckFor = 0f;
+                        continue;
+                    }
+                    if (v.StuckFor >= 75f)
+                    {
+                        Gone(v);
+                        continue;
+                    }
+                }
+                else
+                    v.StuckFor = 0f;
                 v.Speed = Mathf.Clamp(target, v.Speed - Brake * dt, v.Speed + Accel * dt);
                 v.Speed = Mathf.Max(0f, v.Speed);
                 bool going = v.Advance(dt);
@@ -299,7 +317,8 @@ namespace Cruisin
                 if (on != null && on[0].Item1 != edge)
                     legs.AddRange(on);
             }
-            v.HeldAt.LastUTurn = Time.realtimeSinceStartup;
+            if (v.HeldAt != null)
+                v.HeldAt.LastUTurn = Time.realtimeSinceStartup;
             Junctions.Forget(v);
             v.UTurn(legs, edge.Length - v.S);
             return true;
@@ -456,7 +475,11 @@ namespace Cruisin
                 for (int li = v.Leg; li < v.Legs.Count; li++)
                     total += li == v.Leg ? v.Legs[li].edge.Length - v.S : v.Legs[li].edge.Length;
                 Node last = v.Destination;
-                if (last != null && last.Edges.Count < 3)
+                // Only treat the dead end as a hard stop before a crossing when a vehicle will actually
+                // park there (a loaded log truck, or behind one already parked); regular traffic vanishes
+                // on arrival rather than sitting on the road with its tail on the tracks.
+                if (last != null && last.Edges.Count < 3 &&
+                    ((v.LogSite != null && v.Loaded && last == v.LogSite) || _vehicles.Any(o => o != v && o.Parked == last)))
                     blocked = Mathf.Min(blocked, total - ParkGap(last, v));
             }
             float along = 0f;
@@ -482,6 +505,8 @@ namespace Cruisin
                         if (near < 0.5f)
                             continue;                        // already on it: keep going and clear it
                         target = Mathf.Min(target, StopWithin(near - 1.5f - v.Kind.Overhang));   // front bumper short of it
+                        if (c.Moving)
+                            v.WaitingForTrain = true;
                         if (near < 10f && blocked > near - 1.5f - v.Kind.Overhang && c.Stalled)
                             v.HeldAt = c;     // first in line, and the train isn't going anywhere
                     }
@@ -584,10 +609,15 @@ namespace Cruisin
                         break;
                     if (!v.PointAhead(d, out Vector3 p, out Vector3 dir))
                         break;
-                    // Ignore normal oncoming traffic moving in the opposite lane.
-                    if (o.Speed > 1.5f && Vector3.Dot(dir, o.Forward) < -0.7f)
-                        continue;
-                    if (o.DistanceTo(p) < clearance && (o.Speed < 1.5f || Edge.Flat(o.Front, p) < d))
+                    // Ignore normal parallel/opposing-lane traffic (handled by GapTo or passing in the other
+                    // lane), unless it is stopped dead-center in our lane.
+                    float dist = o.DistanceTo(p);
+                    if (Mathf.Abs(Vector3.Dot(dir, o.Forward)) > 0.7f)
+                    {
+                        if (o.Speed >= 0.5f || dist >= 0.9f)
+                            continue;
+                    }
+                    if (dist < clearance && (o.Speed < 1.5f || Edge.Flat(o.Front, p) < d))
                     {
                         best = Mathf.Min(best, d - v.Kind.Overhang - 2f);
                         break;

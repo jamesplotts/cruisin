@@ -56,6 +56,14 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.8 (2026-12-29)
+
+- Fixed traffic bottlenecks around trackside spurs and short dead-end crossings (such as Barker's Creek Pulpwood Spur east of Wilmont):
+  - Tightened crossing detection (`At = 2.4 m`) so parallel loading/pulpwood spurs beside a road aren't treated as grade crossings blocking the road.
+  - Regular traffic heading into a short dead end past a crossing no longer freezes forever before the crossing waiting for extra parking length (since it vanishes on arrival rather than parking with its tail on the tracks).
+  - Prevented `CrossObstacle` from falsely deadlocking slow opposing-lane vehicles on tight bends or narrow approaches.
+  - Added an anti-bottleneck watchdog: any vehicle stuck for 45 s with no moving train holding it up U-turns (cars/trucks), or clears out after 75 s (including semis) so jams can't become permanent.
+
 ### 0.4.7 (2026-12-28)
 
 - Taillight glows now use rear-aimed wide spotlights instead of omnidirectional point lights, so their red glow casts strictly to the rear onto the road and no longer spills forward or reflects off the vehicle's own body.

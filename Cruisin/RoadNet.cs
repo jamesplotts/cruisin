@@ -91,6 +91,16 @@ namespace Cruisin
             }
         }
 
+        // A train is moving on or approaching this crossing (patience is warranted).
+        public bool Moving
+        {
+            get
+            {
+                Check();
+                return _approach || _moving;
+            }
+        }
+
         // Clear, but a train is standing near it: stop, look, then go over.
         public bool StopFirst
         {
@@ -465,10 +475,11 @@ namespace Cruisin
                     list.Add(pos);
                 }
             }
-            // A crossing is where the road's middle comes within 3.5 m of a track. Its extent is the
-            // stretch within 5.5 m, where a vehicle in its lane would foul a car on the track; on a
-            // shallow crossing that's a long way, and vehicles must stop short of all of it.
-            const float At = 3.5f, Fouls = 5.5f;
+            // A crossing is where the road's middle comes within 2.4 m of a track (still catches every
+            // real crossing at 3 m sampling, while ignoring parallel loading/pulpwood spurs beside the
+            // road). Its extent is the stretch within 5.5 m, where a vehicle in its lane would foul a
+            // car on the track; on a shallow crossing that's a long way, and vehicles stop short of it.
+            const float At = 2.4f, Fouls = 5.5f;
             foreach (Edge e in Edges)
             {
                 var dist = new float[e.P.Count];
