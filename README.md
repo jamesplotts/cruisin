@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.12 (2027-01-02)
+
+- Ignored short disconnected road stubs (< 120 m total length, such as isolated road splines across a river with no bridge) so traffic doesn't spawn on them and vanish at the riverbank.
+
 ### 0.4.11 (2027-01-02)
 
 - Stopped `JoinGaps()` from joining facing dead-end roads across empty air where there is no bridge (such as the river crossing at Barker's Creek spur): a gap is now joined only when there is actually a bridge mesh/collider spanning the midpoint at deck height (checked in local mesh bounds), or solid terrain on a short spline break.

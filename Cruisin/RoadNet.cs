@@ -351,6 +351,7 @@ namespace Cruisin
             }
 
             net.JoinGaps();
+            net.PruneShortIslands();
             net.FindCrossings();
             net.MarkWork();
             ModEntry.Log?.Info($"Cruisin': {roads.Count} roads, {net.Edges.Sum(e => e.Length) / 1000f:0.0} km, {net.Nodes.Count(n => n.Edges.Count >= 3)} junctions, {net.Nodes.Count(n => n.DeadEnd)} dead ends ({net.Nodes.Count(n => n.Work)} by industries), {net.Edges.Sum(e => e.Crossings.Count)} grade crossings.");
@@ -457,6 +458,58 @@ namespace Cruisin
             }
             if (joined > 0 || skipped > 0)
                 ModEntry.Log?.Info($"Cruisin': joined {joined} road bridges (skipped {skipped} gaps with no bridge).");
+        }
+
+        // Drop isolated/disconnected road components shorter than minIsland metres (e.g. a short road
+        // stub across a river with no bridge, or an orphaned decorative spline) so traffic never spawns
+        // on them just to drive a few metres and vanish at the riverbank.
+        private void PruneShortIslands()
+        {
+            const float minIsland = 120f;
+            var seen = new HashSet<Node>();
+            var dropNodes = new HashSet<Node>();
+            var dropEdges = new HashSet<Edge>();
+            int dropped = 0;
+            foreach (Node start in Nodes)
+            {
+                if (!seen.Add(start))
+                    continue;
+                var compNodes = new List<Node>();
+                var compEdges = new HashSet<Edge>();
+                var q = new Queue<Node>();
+                q.Enqueue(start);
+                while (q.Count > 0)
+                {
+                    Node n = q.Dequeue();
+                    compNodes.Add(n);
+                    foreach (Edge e in n.Edges)
+                    {
+                        compEdges.Add(e);
+                        Node m = e.Other(n);
+                        if (seen.Add(m))
+                            q.Enqueue(m);
+                    }
+                }
+                float total = 0f;
+                foreach (Edge e in compEdges)
+                    total += e.Length;
+                if (total < minIsland)
+                {
+                    foreach (Node n in compNodes)
+                        dropNodes.Add(n);
+                    foreach (Edge e in compEdges)
+                        dropEdges.Add(e);
+                    if (compEdges.Count > 0)
+                        dropped++;
+                }
+            }
+            if (dropNodes.Count > 0 || dropEdges.Count > 0)
+            {
+                Edges.RemoveAll(e => dropEdges.Contains(e));
+                Nodes.RemoveAll(n => dropNodes.Contains(n));
+                if (dropped > 0)
+                    ModEntry.Log?.Info($"Cruisin': ignored {dropped} short disconnected road stub(s) (< {minIsland:0} m).");
+            }
         }
 
         private static List<(MeshRenderer r, Bounds local)> CollectBridgeMeshes()
