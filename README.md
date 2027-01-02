@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.10 (2027-01-02)
+
+- Fixed vehicles stopping on the first track at closely-spaced double crossings (such as Wilmot and Ela): upcoming crossings are now evaluated farthest-to-nearest so a stop at the second track (whether for a train or a stop-and-look) propagates back to the first track whenever there isn't room for the full vehicle between them, and a single stop-and-look clears closely-spaced crossings in one pass instead of stopping twice.
+
 ### 0.4.9 (2026-12-30)
 
 - Fixed vehicles glitching/snapping vertically at bridge abutments: replaced the abrupt 1 m terrain-height cutoff in `Ground()` with a smooth blend back to bridge deck height as terrain drops away, snapped joined bridge endpoints flush with the abutment ground height, and fixed semi trailer axles to use the road height under the trailer rather than the tractor's fifth wheel.

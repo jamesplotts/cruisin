@@ -30,7 +30,7 @@ namespace Cruisin
         public bool Loaded;                        // ... and whether it still has them
         private Color _trailerPaint;
         public Crossing StopAt, StopDone;          // stop-and-go at a crossing with a train standing by it
-        public float StopSince, StopDoneAt;
+        public float StopSince, StopDoneAt = -1000f;
         public Crossing HeldAt;                    // stopped first in line at a crossing a stalled train blocks
         public VehicleSound Sound;                 // while it's one of the nearest few (rides on the body)
         public float HeldFor;                      // seconds waited there

@@ -452,7 +452,7 @@ namespace Cruisin
         private float TargetSpeed(Vehicle v)
         {
             float target = v.Cruise;
-            float look = 70f;
+            float look = 90f;
             // Where it would have to stop anyway: behind the vehicle ahead, at a junction's stop line,
             // or at the end of its trip. It doesn't go onto a crossing without room to get past it.
             float blocked = float.PositiveInfinity;
@@ -482,6 +482,74 @@ namespace Cruisin
                     ((v.LogSite != null && v.Loaded && last == v.LogSite) || _vehicles.Any(o => o != v && o.Parked == last)))
                     blocked = Mathf.Min(blocked, total - ParkGap(last, v));
             }
+            // Collect all crossings ahead within look (across upcoming legs) and evaluate farthest
+            // to nearest so stopping at a second crossing (e.g. Wilmot, Ela) propagates back to the
+            // first: a vehicle never crosses track 1 only to stop for track 2 with its tail on track 1.
+            var upcoming = new List<(Crossing c, float d)>();
+            float scan = 0f;
+            for (int li = v.Leg; li < v.Legs.Count && scan < look; li++)
+            {
+                var (edge, forward) = v.Legs[li];
+                float start = li == v.Leg ? v.S : 0f;
+                foreach (Crossing c in edge.Crossings)
+                {
+                    float cs = forward ? c.S : edge.Length - c.S;
+                    float d = scan + (cs - start);
+                    if (d - c.Half > look || cs < start - c.Half)
+                        continue;
+                    upcoming.Add((c, d));
+                }
+                scan += edge.Length - start;
+            }
+            upcoming.Sort((a, b) => b.d.CompareTo(a.d));   // farthest first
+            float hardStop = blocked, softStop = float.PositiveInfinity;
+            bool stopRecent = v.Odometer - v.StopDoneAt < 60f;
+            foreach (var (c, d) in upcoming)
+            {
+                float near = d - c.Half;                 // where the fouled stretch starts
+                float line = near - 1.5f - v.Kind.Overhang;
+                bool busy = c.Busy();
+                bool hardNoRoom = hardStop < d + c.Half + v.Kind.Reach + 1f;
+                bool softNoRoom = softStop < d + c.Half + v.Kind.Reach + 1f;
+                bool stopFirst = !busy && !hardNoRoom && ((c.StopFirst && !stopRecent) || softNoRoom);
+                if (busy || hardNoRoom)
+                {
+                    if (near < 0.5f)
+                        continue;                        // already on it: keep going and clear it
+                    target = Mathf.Min(target, StopWithin(line));   // front bumper short of it
+                    hardStop = Mathf.Min(hardStop, line);
+                    if (c.Moving)
+                        v.WaitingForTrain = true;
+                    if (near < 10f && blocked > line && c.Stalled)
+                        v.HeldAt = c;     // first in line, and the train isn't going anywhere
+                }
+                else if (stopFirst)
+                {
+                    // A train standing by (here or at a closely-spaced crossing just ahead): stop once
+                    // short of the first track, look, then clear all tracks in one go.
+                    if (near < 0.5f)
+                        continue;
+                    target = Mathf.Min(target, StopWithin(line));
+                    softStop = Mathf.Min(softStop, line);
+                    if (line < 3f && v.Speed < 0.3f)
+                    {
+                        if (v.StopAt != c)
+                        {
+                            v.StopAt = c;
+                            v.StopSince = Time.realtimeSinceStartup;
+                        }
+                        else if (Time.realtimeSinceStartup - v.StopSince > 1.5f)
+                        {
+                            v.StopDone = c;
+                            v.StopDoneAt = v.Odometer;
+                            v.StopAt = null;
+                        }
+                    }
+                }
+                else
+                    target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
+            }
+
             float along = 0f;
             Vector3 dir0;
             Vehicle.LanePoint(v.Current, v.S, out dir0);
@@ -490,51 +558,6 @@ namespace Cruisin
                 var (edge, forward) = v.Legs[li];
                 float start = li == v.Leg ? v.S : 0f;
                 float rest = edge.Length - start;
-                // Crossings on this leg ahead of it.
-                foreach (Crossing c in edge.Crossings)
-                {
-                    float cs = forward ? c.S : edge.Length - c.S;
-                    float d = along + (cs - start);
-                    if (d - c.Half > look)
-                        continue;
-                    if (cs < start - c.Half)
-                        continue;    // all of it behind us
-                    float near = d - c.Half;                 // where the fouled stretch starts
-                    if (c.Busy() || blocked < d + c.Half + v.Kind.Reach + 1f)
-                    {
-                        if (near < 0.5f)
-                            continue;                        // already on it: keep going and clear it
-                        target = Mathf.Min(target, StopWithin(near - 1.5f - v.Kind.Overhang));   // front bumper short of it
-                        if (c.Moving)
-                            v.WaitingForTrain = true;
-                        if (near < 10f && blocked > near - 1.5f - v.Kind.Overhang && c.Stalled)
-                            v.HeldAt = c;     // first in line, and the train isn't going anywhere
-                    }
-                    else if (c.StopFirst && !(v.StopDone == c && v.Odometer - v.StopDoneAt < 2f * c.Half + 40f))
-                    {
-                        // A train standing by but not across the road: stop at the line, then go.
-                        if (near < 0.5f)
-                            continue;
-                        float line = near - 1.5f - v.Kind.Overhang;
-                        target = Mathf.Min(target, StopWithin(line));
-                        if (line < 3f && v.Speed < 0.3f)
-                        {
-                            if (v.StopAt != c)
-                            {
-                                v.StopAt = c;
-                                v.StopSince = Time.realtimeSinceStartup;
-                            }
-                            else if (Time.realtimeSinceStartup - v.StopSince > 1.5f)
-                            {
-                                v.StopDone = c;
-                                v.StopDoneAt = v.Odometer;
-                                v.StopAt = null;
-                            }
-                        }
-                    }
-                    else
-                        target = Mathf.Min(target, Mathf.Max(6f, StopWithin(d) + 6f));   // slow over the rails
-                }
                 // Curves: heading change over the next stretch.
                 for (float k = 10f; k <= Mathf.Min(rest, look - along); k += 10f)
                 {
