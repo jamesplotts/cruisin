@@ -398,13 +398,16 @@ namespace Cruisin
         }
 
         // Roads that stop either side of a bridge (the deck is a separate model) or a short gap: two
-        // dead ends that face each other within reach are joined by a straight stretch.
+        // dead ends that face each other within reach are joined only when there is actually a bridge
+        // deck/collider spanning the gap (or solid ground on a short spline break) — never empty air
+        // over a river with no bridge (e.g. Barker's Creek spur).
         private void JoinGaps()
         {
             const float reach = 80f, maxAngle = 20f;
             var ends = Nodes.Where(n => n.DeadEnd).ToList();
             var used = new HashSet<Node>();
-            int joined = 0;
+            List<(MeshRenderer r, Bounds local)> meshes = null;
+            int joined = 0, skipped = 0;
             foreach (Node a in ends)
             {
                 if (used.Contains(a))
@@ -429,6 +432,13 @@ namespace Cruisin
                 }
                 if (best == null)
                     continue;
+                if (meshes == null)
+                    meshes = CollectBridgeMeshes();
+                if (!HasBridgeOrGround(a.Pos, best.Pos, bestD, meshes))
+                {
+                    skipped++;
+                    continue;
+                }
                 var e = new Edge { Id = Edges.Count, A = a, B = best, Bridge = true };
                 Vector3 pa = Vehicle.Ground(a.Pos);
                 Vector3 pb = Vehicle.Ground(best.Pos);
@@ -445,8 +455,87 @@ namespace Cruisin
                 used.Add(best);
                 joined++;
             }
-            if (joined > 0)
-                ModEntry.Log?.Info($"Cruisin': joined {joined} road gaps (bridges).");
+            if (joined > 0 || skipped > 0)
+                ModEntry.Log?.Info($"Cruisin': joined {joined} road bridges (skipped {skipped} gaps with no bridge).");
+        }
+
+        private static List<(MeshRenderer r, Bounds local)> CollectBridgeMeshes()
+        {
+            var list = new List<(MeshRenderer, Bounds)>();
+            foreach (MeshRenderer r in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy)
+                    continue;
+                Bounds wb = r.bounds;
+                if (Mathf.Max(wb.size.x, wb.size.z) < 4f)
+                    continue;
+                Material m = r.sharedMaterial;
+                string sn = m != null && m.shader != null ? m.shader.name : "";
+                string gn = r.gameObject.name ?? "";
+                if (IsNonBridge(sn) || IsNonBridge(gn))
+                    continue;
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null)
+                    continue;
+                list.Add((r, mf.sharedMesh.bounds));
+            }
+            return list;
+        }
+
+        private static bool IsNonBridge(string s)
+        {
+            if (string.IsNullOrEmpty(s))
+                return false;
+            return s.IndexOf("water", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("river", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("ocean", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("tree", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("foliage", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("grass", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("terrain", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("cloud", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("sky", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("decal", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("particle", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("ballast", StringComparison.OrdinalIgnoreCase) >= 0
+                || s.IndexOf("roadbed", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool HasBridgeOrGround(Vector3 a, Vector3 b, float dist, List<(MeshRenderer r, Bounds local)> meshes)
+        {
+            Vector3 mid = (a + b) * 0.5f;
+            Vector3 w = WorldTransformer.GameToWorld(mid);
+            if (dist <= 16f && TerrainNear(w, 1.5f))
+                return true;
+            foreach (RaycastHit hit in Physics.RaycastAll(w + Vector3.up * 3f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.collider != null && hit.collider.GetComponent<Terrain>() == null)
+                    return true;
+            foreach (var (r, local) in meshes)
+            {
+                if (r == null)
+                    continue;
+                Vector3 lp = r.transform.InverseTransformPoint(w);
+                if (lp.x >= local.min.x - 0.5f && lp.x <= local.max.x + 0.5f &&
+                    lp.z >= local.min.z - 0.5f && lp.z <= local.max.z + 0.5f &&
+                    lp.y >= local.min.y - 2.5f && lp.y <= local.max.y + 3.5f)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TerrainNear(Vector3 w, float tol)
+        {
+            foreach (Terrain t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null)
+                    continue;
+                Vector3 o = t.GetPosition(), size = t.terrainData.size;
+                if (w.x < o.x || w.z < o.z || w.x > o.x + size.x || w.z > o.z + size.z)
+                    continue;
+                float h = t.SampleHeight(w) + o.y;
+                return Mathf.Abs(h - w.y) <= tol;
+            }
+            return false;
         }
 
         // The way out of a dead end, along its road.

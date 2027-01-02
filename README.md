@@ -56,6 +56,10 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Cru
 
 ## Changelog
 
+### 0.4.11 (2027-01-02)
+
+- Stopped `JoinGaps()` from joining facing dead-end roads across empty air where there is no bridge (such as the river crossing at Barker's Creek spur): a gap is now joined only when there is actually a bridge mesh/collider spanning the midpoint at deck height (checked in local mesh bounds), or solid terrain on a short spline break.
+
 ### 0.4.10 (2027-01-02)
 
 - Fixed vehicles stopping on the first track at closely-spaced double crossings (such as Wilmot and Ela): upcoming crossings are now evaluated farthest-to-nearest so a stop at the second track (whether for a train or a stop-and-look) propagates back to the first track whenever there isn't room for the full vehicle between them, and a single stop-and-look clears closely-spaced crossings in one pass instead of stopping twice.
